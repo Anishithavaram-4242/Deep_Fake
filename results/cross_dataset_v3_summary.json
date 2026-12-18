@@ -1,0 +1,202 @@
+{
+  "best_baseline_v3": {
+    "CelebDF_v2_Balanced": {
+      "accuracy": 68.1,
+      "balanced_acc": 68.1,
+      "real_spec": 85.8,
+      "fake_rec": 50.4,
+      "precision": 78.02,
+      "f1_score": 61.24,
+      "auc_roc": 71.73,
+      "eer": 38.3,
+      "cm": [
+        [
+          429,
+          71
+        ],
+        [
+          248,
+          252
+        ]
+      ],
+      "gate_ablation": {}
+    },
+    "DFDC_Balanced": {
+      "accuracy": 61.18,
+      "balanced_acc": 61.18,
+      "real_spec": 67.11,
+      "fake_rec": 55.26,
+      "precision": 62.69,
+      "f1_score": 58.74,
+      "auc_roc": 64.98,
+      "eer": 39.47,
+      "cm": [
+        [
+          51,
+          25
+        ],
+        [
+          34,
+          42
+        ]
+      ],
+      "gate_ablation": {}
+    }
+  },
+  "best_multiscale_forensic_v3": {
+    "CelebDF_v2_Balanced": {
+      "accuracy": 70.5,
+      "balanced_acc": 70.5,
+      "real_spec": 63.2,
+      "fake_rec": 77.8,
+      "precision": 67.89,
+      "f1_score": 72.51,
+      "auc_roc": 78.93,
+      "eer": 27.8,
+      "cm": [
+        [
+          316,
+          184
+        ],
+        [
+          111,
+          389
+        ]
+      ],
+      "gate_ablation": {
+        "no_fft_auc": 78.77,
+        "no_srm_auc": 79.4,
+        "no_both_auc": 79.26
+      }
+    },
+    "DFDC_Balanced": {
+      "accuracy": 51.97,
+      "balanced_acc": 51.97,
+      "real_spec": 19.74,
+      "fake_rec": 84.21,
+      "precision": 51.2,
+      "f1_score": 63.68,
+      "auc_roc": 60.73,
+      "eer": 42.76,
+      "cm": [
+        [
+          15,
+          61
+        ],
+        [
+          12,
+          64
+        ]
+      ],
+      "gate_ablation": {
+        "no_fft_auc": 61.37,
+        "no_srm_auc": 61.18,
+        "no_both_auc": 61.89
+      }
+    }
+  },
+  "best_unified_v3": {
+    "CelebDF_v2_Balanced": {
+      "accuracy": 67.3,
+      "balanced_acc": 67.3,
+      "real_spec": 75.2,
+      "fake_rec": 59.4,
+      "precision": 70.55,
+      "f1_score": 64.5,
+      "auc_roc": 75.43,
+      "eer": 34.5,
+      "cm": [
+        [
+          376,
+          124
+        ],
+        [
+          203,
+          297
+        ]
+      ],
+      "gate_ablation": {
+        "no_fft_auc": 75.39,
+        "no_srm_auc": 75.08,
+        "no_both_auc": 74.98
+      }
+    },
+    "DFDC_Balanced": {
+      "accuracy": 50.0,
+      "balanced_acc": 50.0,
+      "real_spec": 15.79,
+      "fake_rec": 84.21,
+      "precision": 50.0,
+      "f1_score": 62.75,
+      "auc_roc": 66.18,
+      "eer": 36.84,
+      "cm": [
+        [
+          12,
+          64
+        ],
+        [
+          12,
+          64
+        ]
+      ],
+      "gate_ablation": {
+        "no_fft_auc": 66.28,
+        "no_srm_auc": 66.62,
+        "no_both_auc": 66.85
+      }
+    }
+  },
+  "best_convnext_unified_v3": {
+    "CelebDF_v2_Balanced": {
+      "accuracy": 71.5,
+      "balanced_acc": 71.5,
+      "real_spec": 76.6,
+      "fake_rec": 66.4,
+      "precision": 73.94,
+      "f1_score": 69.97,
+      "auc_roc": 78.91,
+      "eer": 29.7,
+      "cm": [
+        [
+          383,
+          117
+        ],
+        [
+          168,
+          332
+        ]
+      ],
+      "gate_ablation": {
+        "no_fft_auc": 78.95,
+        "no_srm_auc": 80.01,
+        "no_both_auc": 80.1
+      }
+    },
+    "DFDC_Balanced": {
+      "accuracy": 49.34,
+      "balanced_acc": 49.34,
+      "real_spec": 2.63,
+      "fake_rec": 96.05,
+      "precision": 49.66,
+      "f1_score": 65.47,
+      "auc_roc": 71.59,
+      "eer": 31.58,
+      "cm": [
+        [
+          2,
+          74
+        ],
+        [
+          3,
+          73
+        ]
+      ],
+      "gate_ablation": {
+        "no_fft_auc": 71.25,
+        "no_srm_auc": 72.65,
+        "no_both_auc": 72.99
+      }
+    }
+  }
+}

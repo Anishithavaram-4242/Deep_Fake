@@ -1,0 +1,1008 @@
+{
+  "3_unified_v31_dg": {
+    "selected_epoch": "F3",
+    "ffpp_test_frame": {
+      "accuracy": 91.55,
+      "balanced_acc": 92.45,
+      "real_spec": 93.79,
+      "fake_rec": 91.1,
+      "precision": 98.66,
+      "f1_score": 94.73,
+      "auc_roc": 97.4,
+      "eer": 7.9,
+      "cm": [
+        [
+          2251,
+          149
+        ],
+        [
+          1068,
+          10932
+        ]
+      ]
+    },
+    "ffpp_test_video": {
+      "accuracy": 94.67,
+      "balanced_acc": 94.93,
+      "real_spec": 95.33,
+      "fake_rec": 94.53,
+      "precision": 99.02,
+      "f1_score": 96.73,
+      "auc_roc": 98.92,
+      "eer": 4.53,
+      "cm": [
+        [
+          143,
+          7
+        ],
+        [
+          41,
+          709
+        ]
+      ],
+      "avg_1to1_method_acc": 94.93
+    },
+    "ffpp_per_method": {
+      "Deepfakes": {
+        "accuracy": 97.33,
+        "balanced_acc": 97.33,
+        "real_spec": 95.33,
+        "fake_rec": 99.33,
+        "precision": 95.51,
+        "f1_score": 97.39,
+        "auc_roc": 99.85,
+        "eer": 1.67,
+        "cm": [
+          [
+            143,
+            7
+          ],
+          [
+            1,
+            149
+          ]
+        ]
+      },
+      "Face2Face": {
+        "accuracy": 96.33,
+        "balanced_acc": 96.33,
+        "real_spec": 95.33,
+        "fake_rec": 97.33,
+        "precision": 95.42,
+        "f1_score": 96.37,
+        "auc_roc": 99.59,
+        "eer": 3.67,
+        "cm": [
+          [
+            143,
+            7
+          ],
+          [
+            4,
+            146
+          ]
+        ]
+      },
+      "FaceShifter": {
+        "accuracy": 96.0,
+        "balanced_acc": 96.0,
+        "real_spec": 95.33,
+        "fake_rec": 96.67,
+        "precision": 95.39,
+        "f1_score": 96.03,
+        "auc_roc": 99.38,
+        "eer": 3.0,
+        "cm": [
+          [
+            143,
+            7
+          ],
+          [
+            5,
+            145
+          ]
+        ]
+      },
+      "FaceSwap": {
+        "accuracy": 97.33,
+        "balanced_acc": 97.33,
+        "real_spec": 95.33,
+        "fake_rec": 99.33,
+        "precision": 95.51,
+        "f1_score": 97.39,
+        "auc_roc": 99.9,
+        "eer": 1.33,
+        "cm": [
+          [
+            143,
+            7
+          ],
+          [
+            1,
+            149
+          ]
+        ]
+      },
+      "NeuralTextures": {
+        "accuracy": 87.67,
+        "balanced_acc": 87.67,
+        "real_spec": 95.33,
+        "fake_rec": 80.0,
+        "precision": 94.49,
+        "f1_score": 86.64,
+        "auc_roc": 95.91,
+        "eer": 11.67,
+        "cm": [
+          [
+            143,
+            7
+          ],
+          [
+            30,
+            120
+          ]
+        ]
+      }
+    },
+    "ffpp_gate_ablation": {
+      "no_fft_auc": 98.96,
+      "no_srm_auc": 98.89,
+      "no_both_auc": 98.93
+    },
+    "cross_dataset": {
+      "CelebDF_v2_Balanced": {
+        "accuracy": 63.4,
+        "balanced_acc": 63.4,
+        "real_spec": 44.2,
+        "fake_rec": 82.6,
+        "precision": 59.68,
+        "f1_score": 69.3,
+        "auc_roc": 72.43,
+        "eer": 34.8,
+        "cm": [
+          [
+            221,
+            279
+          ],
+          [
+            87,
+            413
+          ]
+        ],
+        "gate_ablation": {
+          "no_fft_auc": 72.2,
+          "no_srm_auc": 72.31,
+          "no_both_auc": 72.04
+        }
+      },
+      "DFDC_Balanced": {
+        "accuracy": 68.42,
+        "balanced_acc": 68.42,
+        "real_spec": 67.11,
+        "fake_rec": 69.74,
+        "precision": 67.95,
+        "f1_score": 68.83,
+        "auc_roc": 72.22,
+        "eer": 30.92,
+        "cm": [
+          [
+            51,
+            25
+          ],
+          [
+            23,
+            53
+          ]
+        ],
+        "gate_ablation": {
+          "no_fft_auc": 71.99,
+          "no_srm_auc": 72.56,
+          "no_both_auc": 72.35
+        }
+      }
+    },
+    "history": [
+      {
+        "stage": "frame_dg",
+        "epoch": 1,
+        "loss": 0.6723,
+        "val_clean": {
+          "accuracy": 95.33,
+          "balanced_acc": 95.33,
+          "real_spec": 95.33,
+          "fake_rec": 95.33,
+          "precision": 99.03,
+          "f1_score": 97.15,
+          "auc_roc": 98.7,
+          "eer": 4.6,
+          "cm": [
+            [
+              143,
+              7
+            ],
+            [
+              35,
+              715
+            ]
+          ],
+          "avg_1to1_method_acc": 95.33
+        },
+        "val_wild": {
+          "accuracy": 88.11,
+          "balanced_acc": 79.8,
+          "real_spec": 67.33,
+          "fake_rec": 92.27,
+          "precision": 93.39,
+          "f1_score": 92.82,
+          "auc_roc": 91.52,
+          "eer": 15.4,
+          "cm": [
+            [
+              101,
+              49
+            ],
+            [
+              58,
+              692
+            ]
+          ],
+          "avg_1to1_method_acc": 79.8
+        },
+        "dg_score": 90.01,
+        "alpha_freq": 0.1952,
+        "alpha_srm": 0.2314
+      },
+      {
+        "stage": "frame_dg",
+        "epoch": 2,
+        "loss": 0.6005,
+        "val_clean": {
+          "accuracy": 93.78,
+          "balanced_acc": 94.67,
+          "real_spec": 96.0,
+          "fake_rec": 93.33,
+          "precision": 99.15,
+          "f1_score": 96.15,
+          "auc_roc": 98.25,
+          "eer": 5.53,
+          "cm": [
+            [
+              144,
+              6
+            ],
+            [
+              50,
+              700
+            ]
+          ],
+          "avg_1to1_method_acc": 94.67
+        },
+        "val_wild": {
+          "accuracy": 86.89,
+          "balanced_acc": 79.33,
+          "real_spec": 68.0,
+          "fake_rec": 90.67,
+          "precision": 93.41,
+          "f1_score": 92.02,
+          "auc_roc": 91.18,
+          "eer": 16.0,
+          "cm": [
+            [
+              102,
+              48
+            ],
+            [
+              70,
+              680
+            ]
+          ],
+          "avg_1to1_method_acc": 79.33
+        },
+        "dg_score": 89.49,
+        "alpha_freq": 0.195,
+        "alpha_srm": 0.2311
+      },
+      {
+        "stage": "frame_dg",
+        "epoch": 3,
+        "loss": 0.5712,
+        "val_clean": {
+          "accuracy": 95.67,
+          "balanced_acc": 95.53,
+          "real_spec": 95.33,
+          "fake_rec": 95.73,
+          "precision": 99.03,
+          "f1_score": 97.36,
+          "auc_roc": 98.55,
+          "eer": 4.93,
+          "cm": [
+            [
+              143,
+              7
+            ],
+            [
+              32,
+              718
+            ]
+          ],
+          "avg_1to1_method_acc": 95.53
+        },
+        "val_wild": {
+          "accuracy": 87.11,
+          "balanced_acc": 82.67,
+          "real_spec": 76.0,
+          "fake_rec": 89.33,
+          "precision": 94.9,
+          "f1_score": 92.03,
+          "auc_roc": 91.96,
+          "eer": 14.27,
+          "cm": [
+            [
+              114,
+              36
+            ],
+            [
+              80,
+              670
+            ]
+          ],
+          "avg_1to1_method_acc": 82.67
+        },
+        "dg_score": 91.01,
+        "alpha_freq": 0.1954,
+        "alpha_srm": 0.231
+      },
+      {
+        "stage": "frame_dg",
+        "epoch": 4,
+        "loss": 0.5483,
+        "val_clean": {
+          "accuracy": 95.0,
+          "balanced_acc": 94.87,
+          "real_spec": 94.67,
+          "fake_rec": 95.07,
+          "precision": 98.89,
+          "f1_score": 96.94,
+          "auc_roc": 98.33,
+          "eer": 5.27,
+          "cm": [
+            [
+              142,
+              8
+            ],
+            [
+              37,
+              713
+            ]
+          ],
+          "avg_1to1_method_acc": 94.87
+        },
+        "val_wild": {
+          "accuracy": 87.78,
+          "balanced_acc": 82.8,
+          "real_spec": 75.33,
+          "fake_rec": 90.27,
+          "precision": 94.82,
+          "f1_score": 92.49,
+          "auc_roc": 91.75,
+          "eer": 15.13,
+          "cm": [
+            [
+              113,
+              37
+            ],
+            [
+              73,
+              677
+            ]
+          ],
+          "avg_1to1_method_acc": 82.8
+        },
+        "dg_score": 90.69,
+        "alpha_freq": 0.1956,
+        "alpha_srm": 0.231
+      },
+      {
+        "stage": "temp_dg",
+        "epoch": 1,
+        "loss": 0.3676,
+        "val_clean": {
+          "accuracy": 94.33,
+          "balanced_acc": 94.47,
+          "real_spec": 94.67,
+          "fake_rec": 94.27,
+          "precision": 98.88,
+          "f1_score": 96.52,
+          "auc_roc": 98.57,
+          "eer": 5.53,
+          "cm": [
+            [
+              142,
+              8
+            ],
+            [
+              43,
+              707
+            ]
+          ],
+          "avg_1to1_method_acc": 94.47
+        },
+        "val_wild": {
+          "accuracy": 87.22,
+          "balanced_acc": 83.8,
+          "real_spec": 78.67,
+          "fake_rec": 88.93,
+          "precision": 95.42,
+          "f1_score": 92.06,
+          "auc_roc": 90.88,
+          "eer": 15.27,
+          "cm": [
+            [
+              118,
+              32
+            ],
+            [
+              83,
+              667
+            ]
+          ],
+          "avg_1to1_method_acc": 83.8
+        },
+        "dg_score": 90.55,
+        "beta_temp": 0.2587
+      },
+      {
+        "stage": "temp_dg",
+        "epoch": 2,
+        "loss": 0.3638,
+        "val_clean": {
+          "accuracy": 95.44,
+          "balanced_acc": 94.07,
+          "real_spec": 92.0,
+          "fake_rec": 96.13,
+          "precision": 98.36,
+          "f1_score": 97.24,
+          "auc_roc": 98.45,
+          "eer": 5.93,
+          "cm": [
+            [
+              138,
+              12
+            ],
+            [
+              29,
+              721
+            ]
+          ],
+          "avg_1to1_method_acc": 94.07
+        },
+        "val_wild": {
+          "accuracy": 87.44,
+          "balanced_acc": 79.93,
+          "real_spec": 68.67,
+          "fake_rec": 91.2,
+          "precision": 93.57,
+          "f1_score": 92.37,
+          "auc_roc": 88.24,
+          "eer": 16.0,
+          "cm": [
+            [
+              103,
+              47
+            ],
+            [
+              66,
+              684
+            ]
+          ],
+          "avg_1to1_method_acc": 79.93
+        },
+        "dg_score": 88.58,
+        "beta_temp": 0.2599
+      }
+    ]
+  },
+  "4_convnext_unified_v31_dg": {
+    "selected_epoch": "F4",
+    "ffpp_test_frame": {
+      "accuracy": 92.84,
+      "balanced_acc": 93.17,
+      "real_spec": 93.67,
+      "fake_rec": 92.68,
+      "precision": 98.65,
+      "f1_score": 95.57,
+      "auc_roc": 97.66,
+      "eer": 6.83,
+      "cm": [
+        [
+          2248,
+          152
+        ],
+        [
+          879,
+          11121
+        ]
+      ]
+    },
+    "ffpp_test_video": {
+      "accuracy": 95.44,
+      "balanced_acc": 96.47,
+      "real_spec": 98.0,
+      "fake_rec": 94.93,
+      "precision": 99.58,
+      "f1_score": 97.2,
+      "auc_roc": 98.72,
+      "eer": 4.07,
+      "cm": [
+        [
+          147,
+          3
+        ],
+        [
+          38,
+          712
+        ]
+      ],
+      "avg_1to1_method_acc": 96.47
+    },
+    "ffpp_per_method": {
+      "Deepfakes": {
+        "accuracy": 98.67,
+        "balanced_acc": 98.67,
+        "real_spec": 98.0,
+        "fake_rec": 99.33,
+        "precision": 98.03,
+        "f1_score": 98.68,
+        "auc_roc": 99.78,
+        "eer": 1.33,
+        "cm": [
+          [
+            147,
+            3
+          ],
+          [
+            1,
+            149
+          ]
+        ]
+      },
+      "Face2Face": {
+        "accuracy": 98.33,
+        "balanced_acc": 98.33,
+        "real_spec": 98.0,
+        "fake_rec": 98.67,
+        "precision": 98.01,
+        "f1_score": 98.34,
+        "auc_roc": 99.22,
+        "eer": 1.33,
+        "cm": [
+          [
+            147,
+            3
+          ],
+          [
+            2,
+            148
+          ]
+        ]
+      },
+      "FaceShifter": {
+        "accuracy": 98.0,
+        "balanced_acc": 98.0,
+        "real_spec": 98.0,
+        "fake_rec": 98.0,
+        "precision": 98.0,
+        "f1_score": 98.0,
+        "auc_roc": 99.56,
+        "eer": 1.67,
+        "cm": [
+          [
+            147,
+            3
+          ],
+          [
+            3,
+            147
+          ]
+        ]
+      },
+      "FaceSwap": {
+        "accuracy": 99.0,
+        "balanced_acc": 99.0,
+        "real_spec": 98.0,
+        "fake_rec": 100.0,
+        "precision": 98.04,
+        "f1_score": 99.01,
+        "auc_roc": 99.88,
+        "eer": 1.33,
+        "cm": [
+          [
+            147,
+            3
+          ],
+          [
+            0,
+            150
+          ]
+        ]
+      },
+      "NeuralTextures": {
+        "accuracy": 88.33,
+        "balanced_acc": 88.33,
+        "real_spec": 98.0,
+        "fake_rec": 78.67,
+        "precision": 97.52,
+        "f1_score": 87.08,
+        "auc_roc": 95.16,
+        "eer": 12.0,
+        "cm": [
+          [
+            147,
+            3
+          ],
+          [
+            32,
+            118
+          ]
+        ]
+      }
+    },
+    "ffpp_gate_ablation": {
+      "no_fft_auc": 98.71,
+      "no_srm_auc": 98.7,
+      "no_both_auc": 98.7
+    },
+    "cross_dataset": {
+      "CelebDF_v2_Balanced": {
+        "accuracy": 66.3,
+        "balanced_acc": 66.3,
+        "real_spec": 48.2,
+        "fake_rec": 84.4,
+        "precision": 61.97,
+        "f1_score": 71.46,
+        "auc_roc": 78.7,
+        "eer": 31.2,
+        "cm": [
+          [
+            241,
+            259
+          ],
+          [
+            78,
+            422
+          ]
+        ],
+        "gate_ablation": {
+          "no_fft_auc": 78.62,
+          "no_srm_auc": 78.75,
+          "no_both_auc": 78.62
+        }
+      },
+      "DFDC_Balanced": {
+        "accuracy": 76.97,
+        "balanced_acc": 76.97,
+        "real_spec": 86.84,
+        "fake_rec": 67.11,
+        "precision": 83.61,
+        "f1_score": 74.45,
+        "auc_roc": 84.07,
+        "eer": 22.37,
+        "cm": [
+          [
+            66,
+            10
+          ],
+          [
+            25,
+            51
+          ]
+        ],
+        "gate_ablation": {
+          "no_fft_auc": 84.23,
+          "no_srm_auc": 84.28,
+          "no_both_auc": 84.49
+        }
+      }
+    },
+    "history": [
+      {
+        "stage": "frame_dg",
+        "epoch": 1,
+        "loss": 0.5862,
+        "val_clean": {
+          "accuracy": 95.44,
+          "balanced_acc": 94.07,
+          "real_spec": 92.0,
+          "fake_rec": 96.13,
+          "precision": 98.36,
+          "f1_score": 97.24,
+          "auc_roc": 98.79,
+          "eer": 5.2,
+          "cm": [
+            [
+              138,
+              12
+            ],
+            [
+              29,
+              721
+            ]
+          ],
+          "avg_1to1_method_acc": 94.07
+        },
+        "val_wild": {
+          "accuracy": 90.0,
+          "balanced_acc": 83.33,
+          "real_spec": 73.33,
+          "fake_rec": 93.33,
+          "precision": 94.59,
+          "f1_score": 93.96,
+          "auc_roc": 94.05,
+          "eer": 13.4,
+          "cm": [
+            [
+              110,
+              40
+            ],
+            [
+              50,
+              700
+            ]
+          ],
+          "avg_1to1_method_acc": 83.33
+        },
+        "dg_score": 91.11,
+        "alpha_freq": 0.1983,
+        "alpha_srm": 0.2247
+      },
+      {
+        "stage": "frame_dg",
+        "epoch": 2,
+        "loss": 0.5181,
+        "val_clean": {
+          "accuracy": 92.44,
+          "balanced_acc": 94.67,
+          "real_spec": 98.0,
+          "fake_rec": 91.33,
+          "precision": 99.56,
+          "f1_score": 95.27,
+          "auc_roc": 98.81,
+          "eer": 4.53,
+          "cm": [
+            [
+              147,
+              3
+            ],
+            [
+              65,
+              685
+            ]
+          ],
+          "avg_1to1_method_acc": 94.66
+        },
+        "val_wild": {
+          "accuracy": 85.44,
+          "balanced_acc": 87.53,
+          "real_spec": 90.67,
+          "fake_rec": 84.4,
+          "precision": 97.84,
+          "f1_score": 90.62,
+          "auc_roc": 94.06,
+          "eer": 13.33,
+          "cm": [
+            [
+              136,
+              14
+            ],
+            [
+              117,
+              633
+            ]
+          ],
+          "avg_1to1_method_acc": 87.53
+        },
+        "dg_score": 92.54,
+        "alpha_freq": 0.1985,
+        "alpha_srm": 0.2246
+      },
+      {
+        "stage": "frame_dg",
+        "epoch": 3,
+        "loss": 0.4932,
+        "val_clean": {
+          "accuracy": 95.67,
+          "balanced_acc": 96.33,
+          "real_spec": 97.33,
+          "fake_rec": 95.33,
+          "precision": 99.44,
+          "f1_score": 97.35,
+          "auc_roc": 99.2,
+          "eer": 3.4,
+          "cm": [
+            [
+              146,
+              4
+            ],
+            [
+              35,
+              715
+            ]
+          ],
+          "avg_1to1_method_acc": 96.33
+        },
+        "val_wild": {
+          "accuracy": 88.67,
+          "balanced_acc": 86.53,
+          "real_spec": 83.33,
+          "fake_rec": 89.73,
+          "precision": 96.42,
+          "f1_score": 92.96,
+          "auc_roc": 94.15,
+          "eer": 13.33,
+          "cm": [
+            [
+              125,
+              25
+            ],
+            [
+              77,
+              673
+            ]
+          ],
+          "avg_1to1_method_acc": 86.53
+        },
+        "dg_score": 93.04,
+        "alpha_freq": 0.1978,
+        "alpha_srm": 0.2243
+      },
+      {
+        "stage": "frame_dg",
+        "epoch": 4,
+        "loss": 0.4742,
+        "val_clean": {
+          "accuracy": 94.44,
+          "balanced_acc": 95.33,
+          "real_spec": 96.67,
+          "fake_rec": 94.0,
+          "precision": 99.3,
+          "f1_score": 96.58,
+          "auc_roc": 99.01,
+          "eer": 4.53,
+          "cm": [
+            [
+              145,
+              5
+            ],
+            [
+              45,
+              705
+            ]
+          ],
+          "avg_1to1_method_acc": 95.33
+        },
+        "val_wild": {
+          "accuracy": 87.56,
+          "balanced_acc": 88.8,
+          "real_spec": 90.67,
+          "fake_rec": 86.93,
+          "precision": 97.9,
+          "f1_score": 92.09,
+          "auc_roc": 94.42,
+          "eer": 11.47,
+          "cm": [
+            [
+              136,
+              14
+            ],
+            [
+              98,
+              652
+            ]
+          ],
+          "avg_1to1_method_acc": 88.8
+        },
+        "dg_score": 93.28,
+        "alpha_freq": 0.1982,
+        "alpha_srm": 0.2247
+      },
+      {
+        "stage": "temp_dg",
+        "epoch": 1,
+        "loss": 0.3051,
+        "val_clean": {
+          "accuracy": 95.78,
+          "balanced_acc": 96.13,
+          "real_spec": 96.67,
+          "fake_rec": 95.6,
+          "precision": 99.31,
+          "f1_score": 97.42,
+          "auc_roc": 99.02,
+          "eer": 3.2,
+          "cm": [
+            [
+              145,
+              5
+            ],
+            [
+              33,
+              717
+            ]
+          ],
+          "avg_1to1_method_acc": 96.13
+        },
+        "val_wild": {
+          "accuracy": 86.78,
+          "balanced_acc": 87.0,
+          "real_spec": 87.33,
+          "fake_rec": 86.67,
+          "precision": 97.16,
+          "f1_score": 91.61,
+          "auc_roc": 92.82,
+          "eer": 12.87,
+          "cm": [
+            [
+              131,
+              19
+            ],
+            [
+              100,
+              650
+            ]
+          ],
+          "avg_1to1_method_acc": 87.0
+        },
+        "dg_score": 92.71,
+        "beta_temp": 0.2549
+      },
+      {
+        "stage": "temp_dg",
+        "epoch": 2,
+        "loss": 0.3085,
+        "val_clean": {
+          "accuracy": 96.0,
+          "balanced_acc": 95.73,
+          "real_spec": 95.33,
+          "fake_rec": 96.13,
+          "precision": 99.04,
+          "f1_score": 97.56,
+          "auc_roc": 98.86,
+          "eer": 4.13,
+          "cm": [
+            [
+              143,
+              7
+            ],
+            [
+              29,
+              721
+            ]
+          ],
+          "avg_1to1_method_acc": 95.73
+        },
+        "val_wild": {
+          "accuracy": 88.33,
+          "balanced_acc": 85.53,
+          "real_spec": 81.33,
+          "fake_rec": 89.73,
+          "precision": 96.01,
+          "f1_score": 92.76,
+          "auc_roc": 93.63,
+          "eer": 13.33,
+          "cm": [
+            [
+              122,
+              28
+            ],
+            [
+              77,
+              673
+            ]
+          ],
+          "avg_1to1_method_acc": 85.53
+        },
+        "dg_score": 92.35,
+        "beta_temp": 0.2561
+      }
+    ]
+  }
+}

@@ -1,0 +1,1133 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{url}
+\usepackage{hyperref}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{makecell}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+
+\newcommand{\best}[1]{\textbf{#1}}
+\newcommand{\stage}[1]{\textit{#1}}
+
+% -----------------------------------------------------------------------
+\begin{document}
+
+\title{EFFResNetUnifiedV3: Multi-Scale Spatio-Frequency Steganalysis\\
+with Residual Temporal Consistency for\\
+Generalizable Deepfake Video Detection}
+
+\author{
+  \IEEEauthorblockN{Anishitha Varma}
+  \IEEEauthorblockA{%
+    \textit{Department of Computer Science and Engineering}\\
+    \textit{SRM University-AP, Amaravati}\\
+    Andhra Pradesh, India\\
+    anishitha_kovvuri@srmap.edu.in}
+  % To add co-authors or faculty supervisor, insert \and \IEEEauthorblockN{...} here
+}
+
+\maketitle
+
+% -----------------------------------------------------------------------
+\begin{abstract}
+Automated deepfake video detection remains challenged by three compounding
+weaknesses: (i)~actor-overlapping train/test splits and ambiguous
+frame-versus-video evaluation protocols that inflate in-domain accuracy,
+(ii)~coarse $7\times 7$ spatial patch grids that blur subtle blending seams
+and neural rendering artefacts, and (iii)~catastrophic real-class specificity
+collapse when detectors cross compression codecs onto unseen benchmarks.
+Building upon the hybrid EFFResNet-ViT baseline~\cite{sharma2025deepfake},
+we present \textbf{EFFResNetUnifiedV3} and its domain-generalization extension
+(\textbf{v3.1~DG}), a unified spatio-frequency-steganalytic video detection
+architecture incorporating five concrete advances:
+(1)~a \emph{Union-Find actor-clustering protocol} guaranteeing provably zero
+actor leakage across all splits of FaceForensics++ (FF++);
+(2)~a \emph{14$\times$14 two-level Feature Pyramid Network (FPN)} yielding
+196 fine-grained spatial tokens---quadruple the resolution of prior
+$7\times 7$ backbones---evaluated across both EfficientNet-B0+ResNet-50
+and ConvNeXt-Small (ImageNet-22k pre-trained) feature extractors;
+(3)~two parallel $14\times 14$ forensic streams---a \emph{6-channel
+dual-spectrum 2D-FFT head} (log-magnitude plus phase) and a \emph{9-channel
+fixed 5$\times$5 SRM steganalysis noise-residual head}---adaptively fused
+via 8-head \emph{active gated cross-attention} ($\alpha_{\text{init}}=0.25$)
+with auxiliary forensic supervision;
+(4)~a \emph{Residual Temporal Consistency Head} combining inter-frame
+embedding differences with self-attention pooling under a learned scalar
+gate ($\mathbf{v} = \bar{\mathbf{z}} + \tanh(\beta)\,\mathbf{v}_{\text{temp}}$);
+and (5)~a four-epoch \emph{domain-generalization fine-tune (v3.1~DG)} using
+symmetric JPEG/resolution degradations and conservative clean-boundary
+Self-Blended Images (SBI) trained strictly on FF++.
+
+Under our zero-leakage FF++ held-out evaluation (900 videos, 14{,}400
+frames), \textbf{ConvNeXt-Unified v3} reaches \best{96.33\%} video
+accuracy, \best{96.73\%} balanced accuracy, and \best{99.18\%} AUC-ROC.
+Zero-shot cross-dataset evaluation shows \textbf{ConvNeXt-Unified v3.1~DG}
+resolves DFDC real-class collapse from 2.63\% to \best{86.84\%}
+real specificity, lifting DFDC AUC from 71.59\% to \best{84.07\%}
+(76.97\% accuracy) while maintaining \best{78.70\%} AUC on Celeb-DF v2 and
+\best{98.72\%} AUC on FF++ at 59.15M parameters.
+\end{abstract}
+
+\begin{IEEEkeywords}
+deepfake video detection, steganalysis rich models (SRM), 2D-FFT forensics,
+gated cross-attention, temporal consistency, domain generalization,
+FaceForensics++, Celeb-DF v2, DFDC
+\end{IEEEkeywords}
+
+% -----------------------------------------------------------------------
+\section{Introduction}
+\label{sec:intro}
+
+The rapid maturation of generative neural networks---spanning deep
+autoencoders, Generative Adversarial Networks (GANs), neural rendering, and
+diffusion-based face synthesis---has made photorealistic face-swapping and
+expression-reenactment videos (\emph{deepfakes}) accessible at scale.
+Although synthetic media offers creative utility in film production and
+accessibility, malicious deployment threatens electoral integrity, biometric
+authentication, judicial evidence, and personal reputation~\cite{sharma2025deepfake,liu2025review}.
+
+To counter synthetic manipulation, Sharma and Sharma~\cite{sharma2025deepfake}
+recently surveyed deepfake generation and detection approaches and proposed
+\textbf{EFFResNet-ViT}, a hybrid architecture fusing EfficientNet-B0 and
+ResNet-50 backbones with a Vision Transformer (ViT) encoder and locality
+recovery~\cite{hussain2025effresnet}.
+While their work demonstrated strong in-domain promise on FaceForensics++
+(FF++), reproducing and stress-testing the EFFResNet-ViT paradigm exposes
+four fundamental scientific and engineering bottlenecks:
+
+\begin{enumerate}
+  \item \textbf{Failure Mode 1 (Evaluation Ambiguity and Actor Leakage).}
+    In FF++, 1{,}000 real source videos are systematically recombined to
+    produce multiple manipulation variants sharing identical human subjects.
+    Standard random splits---even at the video level---permit the same actor
+    identities to appear across training and evaluation folds, allowing high-capacity
+    networks to partially memorize identity cues rather than genuine forgery
+    artefacts. Moreover, the base paper~\cite{sharma2025deepfake} reports
+    summary percentages without disclosing clip sampling, actor isolation,
+    or frame-to-video aggregation rules, nor does it evaluate cross-dataset
+    generalization.
+  \item \textbf{Failure Mode 2 (Coarse $7\times 7$ Spatial Tokenisation).}
+    At $224\times 224$ input resolution, feeding only stride-32 feature maps
+    from EfficientNet-B0 and ResNet-50 restricts the ViT encoder to a coarse
+    $7\times 7$ grid (49 spatial tokens, each covering $32\times 32$ input pixels).
+    Subtle neural rendering artefacts such as NeuralTextures~\cite{rossler2019faceforensics}
+    and narrow facial blending boundaries occupy sub-patch scales that are
+    heavily attenuated by downsampling to $7\times 7$.
+  \item \textbf{Failure Mode 3 (RGB-Only Blindness to Forensic Signals).}
+    Relying solely on RGB spatial features misses two orthogonal physical
+    signatures: periodic upsampling patterns in the 2D frequency
+    spectrum~\cite{wangdetect2020} and high-pass sensor noise discontinuities
+    along manipulation seams captured by Spatial Rich Model (SRM)
+    steganalysis filters~\cite{fridrich2012srm}.
+  \item \textbf{Failure Mode 4 (Wild-Codec Real-Class Collapse).}
+    Higher-capacity models trained exclusively on clean FF++ HQ ($c_{23}$)
+    crops overfit to codec-specific quantization noise. When transferred
+    zero-shot to heavily re-encoded real videos (such as DFDC~\cite{dolhansky2020dfdc}),
+    the decision boundary collapses: although AUC ranking improves, real-class
+    specificity drops toward zero because compressed authentic videos are
+    mistakenly flagged as manipulated.
+\end{enumerate}
+
+\textbf{Contributions.}
+We resolve all four failure modes within a reproducible, ablation-verified
+framework (\textbf{EFFResNetUnifiedV3} and \textbf{v3.1~DG}) making five
+distinct contributions:
+\begin{enumerate}
+  \item \textbf{Provably Zero-Leakage Union-Find Protocol (addresses FM1).}
+    We construct an actor-connectivity graph via Disjoint-Set (Union-Find)
+    clustering across all real and manipulated FF++ directories and assert
+    strict set disjointness across train/validation/test splits
+    (2{,}793 train / 900 val / 900 test videos; 14{,}400 test frames).
+  \item \textbf{14$\times$14 Two-Level FPN Spatial Backbone (addresses FM2).}
+    We upgrade tokenization from 49 ($7\times 7$) to 196 ($14\times 14$)
+    tokens by fusing stride-16 and stride-32 features via locality-preserving
+    $1\times 1 + 3\times 3$ depthwise blocks across both the base-paper
+    EfficientNet-B0+ResNet-50 family and an ImageNet-22k pre-trained
+    ConvNeXt-Small backbone~\cite{liu2022convnext}.
+  \item \textbf{Active Gated Dual Forensic Streams (addresses FM3).}
+    We introduce two $14\times 14$ forensic encoders using Squeeze-and-Excitation
+    residual blocks (\texttt{ResSEBlock})~\cite{hu2018senet}---a 6-channel
+    dual-spectrum 2D-FFT stream (Z-normalized log-magnitude plus normalized
+    phase) and a 9-channel 5$\times$5 fixed SRM noise-residual stream---fused
+    sequentially into spatial tokens via 8-head gated cross-attention with
+    auxiliary forensic supervision.
+  \item \textbf{Residual Temporal Consistency Head (video aggregation).}
+    Rather than replacing spatial averaging with an unconstrained recurrent
+    network, we inject inter-frame embedding differences ($\mathbf{z}_t-\mathbf{z}_{t-1}$)
+    through a Transformer temporal pooling head under a learned residual gate
+    $\tanh(\beta_{\text{temp}})$, preserving mean-pool stability while reducing
+    FF++ Equal Error Rate (EER).
+  \item \textbf{Domain-Generalization Fine-Tuning Protocol v3.1~DG (addresses FM4).}
+    A lightweight four-epoch fine-tune on FF++ alone combining symmetric
+    wild-video JPEG/downscale degradations and clean-boundary Self-Blended
+    Images (SBI)~\cite{shiohara2022sbi} restores DFDC real specificity from
+    2.63\% to \best{86.84\%} (+84.21~pp) and raises DFDC zero-shot AUC from
+    71.59\% to \best{84.07\%}, without touching external target labels.
+\end{enumerate}
+
+The paper follows the structural organization of the base work~\cite{sharma2025deepfake}
+while expanding experimental rigor to Q1 standards: Section~\ref{sec:related}
+reviews deepfake generation, detection paradigms, and compares directly with
+the base paper; Section~\ref{sec:method} details every layer and equation of
+EFFResNetUnifiedV3 and v3.1~DG; Section~\ref{sec:setup} specifies datasets
+and measured parameter/FLOP complexity; Section~\ref{sec:results} presents
+complete zero-missing-value ablations, per-method analyses, cross-dataset
+generalization, and gate ablations; Section~\ref{sec:discussion} examines
+limitations; and Section~\ref{sec:conclusion} concludes.
+
+% -----------------------------------------------------------------------
+\section{Background and Related Work}
+\label{sec:related}
+
+\subsection{Deepfake Generation Techniques}
+Following the taxonomy established in~\cite{sharma2025deepfake}, modern
+facial manipulation pipelines fall into four technical categories:
+\begin{itemize}
+  \item \textbf{Autoencoder Face Swapping:} Early pipelines (such as
+    FF++ \emph{Deepfakes}~\cite{rossler2019faceforensics} and DeepFaceLab
+    used in Celeb-DF~\cite{li2020celebdf}) train a shared encoder alongside
+    identity-specific decoders so target expressions are decoded through the
+    source identity. Blending masks and colour mismatches create characteristic
+    boundary noise.
+  \item \textbf{GAN-Based Synthesis and Reenactment:} Adversarial
+    generator-discriminator training (StyleGAN families, StarGAN, and facial
+    reenactment models) synthesizes textures via transposed convolutions or
+    upsampling layers, leaving periodic high-frequency spectra detectable in
+    Fourier space~\cite{wangdetect2020}.
+  \item \textbf{Graphics \& Alignment Swapping:} Classical 3D morphable model
+    (3DMM) and landmark-warping techniques (\emph{Face2Face} and
+    \emph{FaceSwap}~\cite{rossler2019faceforensics}) transfer expression
+    parameters or warp triangulated meshes onto target videos, introducing
+    geometric warp discontinuities.
+  \item \textbf{Neural Rendering:} Methods such as \emph{NeuralTextures}~\cite{rossler2019faceforensics}
+    render learned neural feature textures only in localized lip/mouth regions,
+    leaving surrounding skin authentic and making detection under lossy
+    compression substantially harder.
+\end{itemize}
+
+\subsection{Deepfake Detection Benchmarks}
+\textbf{FaceForensics++ (FF++)}~\cite{rossler2019faceforensics} remains the
+canonical multi-method benchmark comprising 1{,}000 real YouTube sequences
+and five manipulation algorithms: Deepfakes (DF), Face2Face (F2F),
+FaceShifter (FSh), FaceSwap (FSw), and NeuralTextures (NT). We use the HQ
+($c_{23}$) compression variant, which reflects practical social-media video
+quality without erasing all high-frequency cues.
+
+\textbf{Celeb-DF v2}~\cite{li2020celebdf} comprises 590 real celebrity
+videos and 5{,}639 improved DeepFake videos exhibiting substantially reduced
+colour mismatch and cleaner blending seams, serving as a challenging
+unseen-synthesis testbed.
+
+\textbf{DFDC}~\cite{dolhansky2020dfdc} introduces diverse filming angles,
+lighting variations, actors, and aggressive video compression across
+$>100{,}000$ clips, making it a primary benchmark for domain-shift robustness.
+
+\subsection{Detection Learning Approaches \& Comparison with Base Paper}
+\textbf{Spatial CNNs.}
+MesoNet~\cite{afchar2018mesonet} targets mesoscopic texture cues with
+compact layers, while XceptionNet~\cite{chollet2017xception,rossler2019faceforensics}
+serves as the standard depthwise-separable convolutional backbone.
+Multi-attentional networks~\cite{zhao2021multiattention} and Face
+X-ray~\cite{li2020facexray} explicitly localize spatial blending boundaries.
+
+\textbf{Hybrid CNN--ViT Architectures and Base Paper~\cite{sharma2025deepfake}.}
+Combining convolutional local inductive bias with Vision Transformer~\cite{dosovitskiy2021vit}
+global self-attention has proven strong across CViT~\cite{roka2023cvit,soudy2024deepfake}
+and EFFResNet-ViT~\cite{hussain2025effresnet,sharma2025deepfake}.
+In our base paper, Sharma and Sharma~\cite{sharma2025deepfake} adapt
+EFFResNet-ViT (EfficientNet-B0 + ResNet-50 fused at $7\times 7$ into a
+4-layer ViT with $3\times 3$ locality recovery) to deepfake detection,
+reporting 98.4\% accuracy on FF++, 96.7\% on DFDC, and 94.6\% on Celeb-DF
+when trained/tested per dataset (Table~\ref{tab:lit_comp}).
+Crucially,~\cite{sharma2025deepfake} neither enforces actor-disjoint FF++
+splits nor evaluates \emph{zero-shot} cross-dataset transfer from FF++ to
+Celeb-DF or DFDC, and relies purely on coarse $7\times 7$ RGB features.
+
+\textbf{Frequency, Steganalysis, and Multi-Modal Fusion.}
+Wang~\emph{et al.}~\cite{wangdetect2020} established that CNN generators
+leave telltale spectral signatures in log-magnitude Fourier maps.
+Steganalytic high-pass filters from Rich Models (SRM)~\cite{fridrich2012srm}
+suppress semantic face identity to isolate sub-pixel noise discontinuities.
+M2TR~\cite{wang2022m2tr} integrates multi-scale patches and frequency maps
+in a transformer, though without learned scalar gating or residual temporal
+consistency.
+
+\textbf{Temporal Modeling and Domain Generalization.}
+Early RNN/LSTM hybrids~\cite{guera2018rnn,pan2020deepfake} model sequential
+frame features, while LipForensics~\cite{haliassos2021lipforensics} and
+FTCN~\cite{zheng2021ftcn} highlight temporal coherence as a generalizable
+cue across synthesis methods.
+Self-Blended Images (SBI)~\cite{shiohara2022sbi} and spatiotemporal
+blending adapters~\cite{yan2025adapter} synthesize domain-agnostic blending
+seams from authentic faces to improve cross-dataset AUC.
+Our \textbf{EFFResNetUnifiedV3} and \textbf{v3.1~DG} fuse these insights
+into a single gated spatio-frequency-temporal framework benchmarked strictly
+without actor leakage or target-domain exposure.
+
+\begin{table*}[t]
+  \centering
+  \caption{%
+    \textbf{Architectural \& Benchmark Comparison Against Base Paper~\cite{sharma2025deepfake} and Existing Methods.}
+    Base paper values on DFDC/Celeb-DF reflect per-dataset in-domain training/unspecified protocol;
+    our values reflect strict zero-leakage FF++ training and strict zero-shot cross-dataset transfer.
+  }
+  \label{tab:lit_comp}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.20}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{llccccc}
+    \toprule
+    \textbf{Method / Reference} & \textbf{Core Mechanism} & \textbf{Protocol / Split} &
+    \textbf{FF++ Acc / AUC} & \textbf{Celeb-DF AUC} & \textbf{DFDC AUC} & \textbf{Actor-Disjoint} \\
+    \midrule
+    XceptionNet~\cite{chollet2017xception,sharma2025deepfake}
+      & Depthwise Separable CNN & Per-dataset (reported in~\cite{sharma2025deepfake})
+      & 96.30\% / 96.30\% & -- & -- & Unspecified \\
+    Face X-ray~\cite{li2020facexray,sharma2025deepfake}
+      & Blending Boundary Regression & Reported in~\cite{sharma2025deepfake}
+      & -- & 87.40\% & -- & Unspecified \\
+    CViT~\cite{roka2023cvit,sharma2025deepfake}
+      & CNN + Vision Transformer & Reported in~\cite{sharma2025deepfake}
+      & -- & -- & 91.00\% & Unspecified \\
+    EFFResNet-ViT (Base)~\cite{sharma2025deepfake}
+      & EffNet-B0 + ResNet-50 + ViT (7$\times$7) & In-domain per dataset
+      & 98.40\% / -- & 94.60\% (Acc) & 96.70\% (Acc) & Unspecified \\
+    \midrule
+    \stage{Our S1 Baseline (Re-arch.\ 7$\times$7)}
+      & EffNet-B0 + ResNet-50 + ViT (7$\times$7) & FF++ Union-Find (Zero-Shot Cross)
+      & 94.00\% / 99.16\% & 71.73\% & 64.98\% & \best{Verified} \\
+    \stage{Our S4 ConvNeXt-Unified v3}
+      & ConvNeXt-S + 14$\times$14 FPN + SRM/FFT + Temp. & FF++ Union-Find (Zero-Shot Cross)
+      & \best{96.33\%} / \best{99.18\%} & \best{78.91\%} & 71.59\% & \best{Verified} \\
+    \stage{Our S4-DG ConvNeXt-v3.1 DG}
+      & S4 + Symmetric Codec DG + Clean SBI & FF++ Union-Find (Zero-Shot Cross)
+      & 95.44\% / 98.72\% & 78.70\% & \best{84.07\%} & \best{Verified} \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+% -----------------------------------------------------------------------
+\section{Methodology}
+\label{sec:method}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig1_architecture.png}
+  \caption{%
+    \textbf{EFFResNetUnifiedV3 Architecture Overview.}
+    \emph{Left (Multi-Scale Spatial \& Forensic Extraction at $14\times 14$):}
+    Input face clips $(B,T,3,224,224)$ feed three parallel branches: a spatial
+    FPN backbone (EffNet-B0+ResNet-50 or ConvNeXt-Small) fusing mid ($14\times 14$)
+    and upsampled top ($7\times 7$) features into 196 tokens; a 6-channel
+    dual-spectrum 2D-FFT stream (log-magnitude + phase); and a 9-channel
+    fixed $5\times 5$ SRM residual stream (with auxiliary BCE heads).
+    \emph{Right (Fusion, ViT \& Temporal Aggregation):}
+    8-head gated cross-attention ($\alpha_{\text{freq}}, \alpha_{\text{srm}}$)
+    enriches spatial tokens prior to a 4-layer ViT + $3\times 3$ post-attention
+    depthwise locality fusion, followed by the Residual Temporal Consistency Head
+    ($\mathbf{v} = \bar{\mathbf{z}} + \tanh(\beta)\,\mathbf{v}_{\text{temp}}$)
+    and MLP classifier.
+  }
+  \label{fig:arch}
+\end{figure*}
+
+Figure~\ref{fig:arch} illustrates the complete end-to-end architecture of
+\textbf{EFFResNetUnifiedV3}. Each architectural module is formulated below in
+exact correspondence with our implementation.
+
+\subsection{Zero-Leakage Union-Find FF++ Split Protocol}
+\label{ssec:protocol}
+
+In FaceForensics++, manipulated folders follow naming conventions encoding
+both source and target actors (e.g., \texttt{000\_003} swaps identity
+\texttt{000} and \texttt{003}). Assigning videos randomly or purely by
+folder index allows shared actors to span train and test sets.
+We eliminate this bias algorithmically:
+\begin{enumerate}
+  \item For every video folder $v$ across \texttt{real/} and all five
+    \texttt{fake/} subdirectories, we parse numeric source-actor identifiers
+    $A(v) \subset \mathbb{N}$ via regular-expression tokenization.
+  \item We construct a Disjoint-Set (Union-Find) data structure $\mathcal{U}$
+    with path halving over all extracted actor IDs, calling $\mathrm{Union}(\mathcal{U}, a_0, a_i)$
+    for every co-occurring pair in $A(v)$.
+  \item Connected video components are shuffled with fixed seed $42$ and
+    assigned wholly to \textbf{Train} ($70\%$), \textbf{Val} ($15\%$), and
+    \textbf{Test} ($15\%$) splits, using up to 16 uniformly sampled frames
+    per video.
+  \item Strict disjointness is programmatically enforced via runtime assertions:
+    $\mathcal{A}_{\text{train}} \cap \mathcal{A}_{\text{val}} = \emptyset$,
+    $\mathcal{A}_{\text{train}} \cap \mathcal{A}_{\text{test}} = \emptyset$,
+    and $\mathcal{A}_{\text{val}} \cap \mathcal{A}_{\text{test}} = \emptyset$.
+\end{enumerate}
+
+This protocol produces \textbf{900 validation videos} (150 real + 750 fake;
+14{,}400 frames) and \textbf{900 test videos} (150 real + 750 fake;
+14{,}400 frames). For training, real videos are repeated $2\times$ while
+manipulated videos are uniformly stratified across all five methods up to
+$2\times |\mathcal{V}_{\text{real}}^{\text{train}}|$, yielding
+\textbf{2{,}793 balanced training clips} with a strict $1:1$ Real-to-Fake
+ratio per epoch.
+
+\subsection{Multi-Scale 14$\times$14 FPN Spatial Backbone}
+\label{ssec:backbone}
+
+Given input frames $\mathbf{X} \in \mathbb{R}^{B \times 3 \times 224 \times 224}$
+normalized with ImageNet statistics ($\mu = [0.485, 0.456, 0.406]$,
+$\sigma = [0.229, 0.224, 0.225]$), our framework supports two spatial
+backbones under unified ablations:
+
+\begin{itemize}
+  \item \textbf{EFFResNet Backbone (\texttt{effresnet}):} Following the base
+    paper~\cite{sharma2025deepfake}, we extract mid-level stride-16 maps
+    from EfficientNet-B0~\cite{tan2019efficientnet} (\texttt{features[:6]} $\to \mathbb{R}^{112 \times 14 \times 14}$)
+    and ResNet-50~\cite{he2016resnet} (\texttt{layer1--3} $\to \mathbb{R}^{1024 \times 14 \times 14}$),
+    concatenated as $\mathbf{F}_{\text{mid}} \in \mathbb{R}^{1136 \times 14 \times 14}$,
+    alongside top-level stride-32 maps from EfficientNet-B0
+    (\texttt{features[6:]} $\to \mathbb{R}^{1280 \times 7 \times 7}$) and
+    ResNet-50 (\texttt{layer4} $\to \mathbb{R}^{2048 \times 7 \times 7}$),
+    concatenated as $\mathbf{F}_{\text{top}} \in \mathbb{R}^{3328 \times 7 \times 7}$.
+  \item \textbf{ConvNeXt-Small Backbone (\texttt{convnext}):} An ImageNet-22k
+    pre-trained and ImageNet-1k fine-tuned ConvNeXt-Small encoder
+    (\texttt{convnext\_small.fb\_in22k\_ft\_in1k}~\cite{liu2022convnext})
+    with \texttt{out\_indices=(2,3)} yields stride-16
+    $\mathbf{F}_{\text{mid}} \in \mathbb{R}^{384 \times 14 \times 14}$ and
+    stride-32 $\mathbf{F}_{\text{top}} \in \mathbb{R}^{768 \times 7 \times 7}$.
+\end{itemize}
+
+When \texttt{use\_multiscale=False} (Stage~1 baseline), $\mathbf{F}_{\text{top}}$
+is projected directly to $D=256$ channels at $7\times 7$ ($49$ tokens).
+When \texttt{use\_multiscale=True}, a two-level top-down FPN~\cite{lin2017fpn} fuses both
+resolutions using \texttt{ConvLocalityBlock} modules ($\mathrm{Conv}_{1\times 1}
+\to \mathrm{BN} \to \mathrm{GELU} \to \mathrm{DWConv}_{3\times 3} \to \mathrm{BN}
+\to \mathrm{GELU}$):
+\begin{align}
+  \tilde{\mathbf{F}}_{\text{mid}} &= \mathrm{ConvLoc}_{\text{mid}}(\mathbf{F}_{\text{mid}}) \in \mathbb{R}^{B \times 128 \times 14 \times 14}, \\
+  \tilde{\mathbf{F}}_{\text{top}} &= \mathrm{BilinearUp}_{2\times}\!\big(\mathrm{ConvLoc}_{\text{top}}(\mathbf{F}_{\text{top}})\big) \in \mathbb{R}^{B \times 128 \times 14 \times 14}, \\
+  \mathbf{F}_{\text{spatial}} &= \mathrm{ConvLoc}_{\text{neck}}\!\big([\tilde{\mathbf{F}}_{\text{mid}};\,\tilde{\mathbf{F}}_{\text{top}}]\big) \in \mathbb{R}^{B \times 256 \times 14 \times 14}.
+\end{align}
+Flattening spatially produces $N = 14 \times 14 = 196$ high-resolution tokens
+$\mathbf{T}_0 \in \mathbb{R}^{B \times 196 \times 256}$, quadrupling token
+density over the base paper's $7\times 7$ grid.
+
+\subsection{High-Resolution 14$\times$14 Dual Forensic Streams}
+\label{ssec:forensic}
+
+Both forensic streams operate on de-normalized RGB pixel tensors
+$\mathbf{X}_{\text{raw}} = \mathrm{clamp}(\mathbf{X} \odot \sigma + \mu, 0, 1)$
+and employ five \texttt{ResSEBlock} residual stages~\cite{hu2018senet}
+($C_{\text{in}} \to 32 \to 64 \to 128 \to 256 \to 256$, where the first
+four blocks downsample via stride~2 to $14\times 14$ and the fifth applies
+stride-1 refinement with GELU activations and Squeeze-and-Excitation ratio~$4$).
+
+\subsubsection{6-Channel Dual-Spectrum 2D-FFT Stream}
+An orthonormal 2D Fast Fourier Transform is computed across all three RGB
+channels and shifted to center the DC component:
+\begin{equation}
+  \mathbf{F}^{c}(u,v) = \mathrm{fftshift}\!\big(\mathcal{F}_{\text{ortho}}\{\mathbf{X}_{\text{raw}}^{c}\}\big),
+  \quad c \in \{R,G,B\}.
+\end{equation}
+We extract both log-magnitude (standardized per image and channel) and
+normalized phase spectra:
+\begin{align}
+  M^{c}(u,v) &= \log\big(|\mathbf{F}^{c}(u,v)| + 10^{-6}\big), \\
+  \tilde{M}^{c} &= \frac{M^{c} - \mu(M^{c})}{\sigma(M^{c}) + 10^{-6}}, \qquad
+  \Phi^{c} = \frac{\angle\mathbf{F}^{c}}{\pi} \in [-1, 1],
+\end{align}
+concatenating $[\tilde{M};\,\Phi] \in \mathbb{R}^{B \times 6 \times 224 \times 224}$
+prior to the 5-stage \texttt{ResSEBlock} encoder to produce
+$\mathbf{F}_{\text{freq}} \in \mathbb{R}^{B \times 256 \times 14 \times 14}$
+and flattened tokens $\mathbf{T}_{\text{freq}} \in \mathbb{R}^{B \times 196 \times 256}$.
+
+\subsubsection{9-Channel Fixed 5$\times$5 SRM Steganalysis Stream}
+Following Fridrich and Kodovsky~\cite{fridrich2012srm}, three fixed $5\times 5$
+high-pass noise residual kernels are applied independently to each RGB channel
+via frozen depthwise grouped convolution (\texttt{groups=3},
+\texttt{requires\_grad=False}):
+\begin{equation}
+\mathbf{K}_1 = \frac{1}{4}
+\begin{bmatrix}
+ 0 &  0 &  0 &  0 & 0\\
+ 0 & -1 &  2 & -1 & 0\\
+ 0 &  2 & -4 &  2 & 0\\
+ 0 & -1 &  2 & -1 & 0\\
+ 0 &  0 &  0 &  0 & 0
+\end{bmatrix}, \quad
+\mathbf{K}_2 = \frac{1}{12}
+\begin{bmatrix}
+-1 &  2 &  -2 &  2 & -1\\
+ 2 & -6 &   8 & -6 &  2\\
+-2 &  8 & -12 &  8 & -2\\
+ 2 & -6 &   8 & -6 &  2\\
+-1 &  2 &  -2 &  2 & -1
+\end{bmatrix},
+\label{eq:srm_kernels}
+\end{equation}
+and $\mathbf{K}_3 = -\mathbf{K}_1$ (inverted-polarity 2nd-order residual
+kernel~\cite{fridrich2012srm} in~\eqref{eq:srm_kernels}), producing $3 \times 3 = 9$ noise-residual
+channels normalized by $\mathrm{BatchNorm2d}(9)$ and encoded via 5
+\texttt{ResSEBlock} layers into $\mathbf{F}_{\text{srm}} \in \mathbb{R}^{B \times 256 \times 14 \times 14}$
+($\mathbf{T}_{\text{srm}} \in \mathbb{R}^{B \times 196 \times 256}$).
+
+\subsection{Active Gated Cross-Attention Fusion \& Auxiliary Heads}
+\label{ssec:fusion}
+
+Spatial tokens serve as Queries while forensic tokens serve as Keys and
+Values in sequential 8-head Pre-LayerNorm Cross-Attention blocks
+(\texttt{CrossAttentionBlock}, dropout $0.1$), governed by~\eqref{eq:gate_freq}--\eqref{eq:gate_srm}:
+\begin{align}
+  \mathbf{T}_1 &= \mathbf{T}_0 + \tanh(\alpha_{\text{freq}}) \cdot \mathrm{CrossAttn}_{\text{freq}}\big(\mathbf{T}_0,\,\mathbf{T}_{\text{freq}}\big), \label{eq:gate_freq}\\
+  \mathbf{T}_2 &= \mathbf{T}_1 + \tanh(\alpha_{\text{srm}})  \cdot \mathrm{CrossAttn}_{\text{srm}}\big(\mathbf{T}_1,\,\mathbf{T}_{\text{srm}}\big). \label{eq:gate_srm}
+\end{align}
+Unlike zero-initialization ($\alpha=0$), where vanishing initial gradients
+through Cross-Attention can leave auxiliary forensic branches under-trained,
+we use active gate initialization $\alpha_{\text{freq}}=\alpha_{\text{srm}}=0.25$
+($\tanh(0.25)\approx 0.2449$) paired with dedicated linear auxiliary classifiers
+on global-average-pooled $\mathbf{F}_{\text{freq}}$ and $\mathbf{F}_{\text{srm}}$:
+\begin{equation}
+  \hat{y}_{\text{aux},s} = \mathbf{W}_s^{\top}\,\mathrm{GAP}(\mathbf{F}_s) + b_s,
+  \quad s \in \{\text{freq},\,\text{srm}\}.
+\end{equation}
+In the converged \textbf{ConvNeXt-Unified v3} checkpoint (epoch~3), gates
+stabilize at $\tanh(\hat{\alpha}_{\text{freq}})=0.2003$ and
+$\tanh(\hat{\alpha}_{\text{srm}})=0.2262$; after \textbf{v3.1~DG} fine-tuning
+(selected epoch~\texttt{F4}), they remain active at
+$\tanh(\hat{\alpha}_{\text{freq}})=0.1982$ and
+$\tanh(\hat{\alpha}_{\text{srm}})=0.2247$.
+
+\subsection{ViT Encoder \& Post-Attention Locality Projection}
+\label{ssec:vit}
+
+A learnable $[\mathrm{CLS}]$ token is prepended to $\mathbf{T}_2$ and summed
+with learnable 1D positional embeddings $\mathbf{E}_{\text{pos}}\in\mathbb{R}^{1\times 197\times 256}$
+before 4 Pre-LN \texttt{TransformerEncoderBlock} layers (8 heads, MLP ratio
+$4.0$, hidden width $1{,}024$, GELU, dropout $0.1$) and final
+$\mathrm{LayerNorm}$:
+\begin{equation}
+  \mathbf{Z} = \mathrm{LN}\!\big(\mathrm{ViT}_{4\text{L}}([\mathbf{t}_{\mathrm{CLS}};\,\mathbf{T}_2] + \mathbf{E}_{\text{pos}})\big) \in \mathbb{R}^{B \times 197 \times 256}.
+\end{equation}
+To restore 2D spatial neighborhood bias after global attention, the 196
+patch tokens $\mathbf{Z}_{[:,1:]}$ are reshaped to $(B, 256, 14, 14)$,
+passed through a $3\times 3$ depthwise convolution + BN + GELU, pooled via
+$\mathrm{GAP}$, concatenated with $\mathbf{z}_{\mathrm{CLS}} = \mathbf{Z}_{[:,0]}$,
+and projected via a linear layer (\texttt{feat\_proj: 512$\to$256}) to obtain
+the compact frame representation $\mathbf{z}_t \in \mathbb{R}^{256}$.
+
+\subsection{Residual Temporal Consistency Head}
+\label{ssec:temporal}
+
+Given a clip of $T=8$ consecutive/sampled frame embeddings
+$\{\mathbf{z}_t\}_{t=1}^{T}$, we compute first-order temporal flicker
+differences $\delta_t = \mathbf{z}_t - \mathbf{z}_{t-1}$ for $t \ge 2$
+($\delta_1 = \mathbf{0}$), project them with $\mathbf{W}_{\delta}$, and
+combine with learned temporal positions $\mathbf{p}_t^{\text{temp}}$:
+\begin{equation}
+  \mathbf{h}_t = \mathbf{z}_t + 0.5\,\mathbf{W}_{\delta}\delta_t + \mathbf{p}_t^{\text{temp}},
+  \quad t=1,\ldots,T.
+\end{equation}
+The sequence $\{\mathbf{h}_t\}$ passes through one 4-head
+\texttt{TransformerEncoderBlock} (MLP ratio $2.0$, width $512$),
+$\mathrm{LayerNorm}$, and learned attention pooling ($\mathrm{Linear}(256\to 64)\to\tanh\to\mathrm{Linear}(64\to 1)\to\mathrm{softmax}$)
+yielding $\mathbf{v}_{\text{temp}} \in \mathbb{R}^{256}$.
+Finally, video features blend spatial mean-pooling and temporal dynamics
+residually as formulated in~\eqref{eq:temporal}:
+\begin{equation}
+  \mathbf{v} = \bar{\mathbf{z}} + \tanh(\beta_{\text{temp}})\cdot\mathbf{v}_{\text{temp}},
+  \qquad \bar{\mathbf{z}} = \frac{1}{T}\sum_{t=1}^{T}\mathbf{z}_t,
+  \label{eq:temporal}
+\end{equation}
+where $\beta_{\text{temp}}$ converges to $\tanh(\hat{\beta}_{\text{temp}}) = 0.2545$
+(\texttt{S3}) and $0.2491$ (\texttt{S4}/\texttt{S4-DG}).
+An MLP head ($\mathrm{Linear}(256\to 128)\to\mathrm{GELU}\to\mathrm{Dropout}(0.1)\to\mathrm{Linear}(128\to 1)$)
+predicts the clip logit. At test time across 16 uniform frames per video,
+two non-overlapping 8-frame clips (even and odd indices) are evaluated and
+their probabilities averaged.
+
+\subsection{Training Protocol \& v3.1 Domain-Generalization Fine-Tune}
+\label{ssec:training}
+
+\subsubsection{Two-Stage FF++ Clean Training (v3)}
+All losses use BCEWithLogits with smoothed targets
+$\tilde{y} = 0.95 y + 0.025$ ($\varepsilon = 0.025$~\cite{szegedy2016labelsmoothing}),
+AdamW ($\mathrm{wd}=10^{-4}$)~\cite{loshchilov2019adamw}, gradient norm clipping
+at $1.0$, CosineAnnealingLR ($\eta_{\min}=10^{-6}$), and AMP \texttt{fp16}.
+\begin{itemize}
+  \item \textbf{Frame Stage (\texttt{bs=32}, 8 frames/video/epoch):}
+    $\mathcal{L} = \mathcal{L}_{\text{main}} + 0.15(\mathcal{L}_{\text{freq}} + \mathcal{L}_{\text{srm}})$.
+    S1 Baseline trains 10 epochs ($\mathrm{lr}_{\text{bb}}=10^{-4}$, $\mathrm{lr}_{\text{hd}}=2\times 10^{-4}$);
+    S2 Forensic+FPN warm-starts from S1 with bicubic interpolation of
+    \texttt{pos\_embed} ($7\times 7 \to 14\times 14$) for 10 epochs ($\mathrm{lr}_{\text{bb}}=5\times 10^{-5}$,
+    $\mathrm{lr}_{\text{hd}}=2\times 10^{-4}$, light JPEG $p=0.15$);
+    S4 ConvNeXt frame trains 8 epochs ($\mathrm{lr}_{\text{bb}}=8\times 10^{-5}$, $\mathrm{lr}_{\text{hd}}=2\times 10^{-4}$).
+  \item \textbf{Temporal Clip Stage (\texttt{clip\_len=8}, \texttt{bs=4}, accum=2):}
+    All CNN/SRM BatchNorm running statistics are frozen via
+    \texttt{freeze\_all\_batchnorm\_eval()} so small-batch clips never corrupt
+    frame-level BN stats. S3 trains 6 epochs and S4 temporal trains 5 epochs
+    ($\mathrm{lr}_{\text{main}}=2\times 10^{-5}$, $\mathrm{lr}_{\text{temp}}=1.5\times 10^{-4}$,
+    aux weight $0.10$). Checkpoints select best FF++ validation Video AUC.
+\end{itemize}
+
+\subsubsection{Domain-Generalization Fine-Tune (v3.1~DG)}
+Starting from converged \texttt{S3} and \texttt{S4} FF++ checkpoints and
+training \emph{exclusively on FF++ \texttt{train}} (zero target exposure):
+\begin{itemize}
+  \item \textbf{Symmetric Codec Augmentation:} Applied identically to real and
+    fake inputs so frequency/SRM heads ignore compression noise: JPEG
+    compression $Q \in [28,95]$ ($p=0.60$), wild degradation ($p=0.45$:
+    downscale-upscale $r \in [0.42, 0.85]$, Gaussian blur, or mild sharpen),
+    and brightness/contrast shift ($p=0.50$).
+  \item \textbf{Conservative Clean-Boundary SBI:} Synthesized on 14\% of real
+    frame inputs (\texttt{dg\_clean\_sbi}) via mild affine warp ($\pm 2.8^\circ$,
+    scale $[0.96,1.04]$) and colour gain mismatch across a Gaussian-feathered
+    oval mask---explicitly omitting asymmetric internal blur so blur never
+    becomes a false cue. Real-to-fake sampling ($7$ real, $5$ fake/video)
+    maintains $\approx 50{:}50$ balance after 14\% SBI.
+  \item \textbf{4-Epoch Frame DG + 2-Epoch Temporal DG:} Frame DG runs at
+    $\mathrm{lr}_{\text{bb}}=2\times 10^{-5}$, $\mathrm{lr}_{\text{hd}}=8\times 10^{-5}$,
+    $\mathrm{bs}=32$, aux weight $0.20$. Temporal DG runs 2 clip-consistent
+    epochs ($\mathrm{lr}_{\text{base}}=5\times 10^{-6}$, $\mathrm{lr}_{\text{temp}}=8\times 10^{-5}$,
+    frozen BN, \texttt{pos\_weight}=$0.44/0.56$). Checkpoint selection optimizes
+    a pure-FF++ validation criterion:
+    $S_{\text{DG}} = 0.45\,\mathrm{BalAcc}_{\text{clean}} + 0.55\cdot\tfrac{1}{2}(\mathrm{AUC}_{\text{wild}} + \mathrm{BalAcc}_{\text{wild}})$,
+    where \emph{wild} validation applies deterministic $0.65\times$ resize plus
+    JPEG compression to FF++ validation clips.
+\end{itemize}
+
+% -----------------------------------------------------------------------
+\section{Experimental Setup and Complexity}
+\label{sec:setup}
+
+\subsection{Datasets and Zero-Shot Protocol}
+\begin{itemize}
+  \item \textbf{FaceForensics++ (HQ $c_{23}$)}~\cite{rossler2019faceforensics}:
+    Kaggle mirror (\texttt{adham7elmy/faceforencispp-extracted-frames}).
+    Union-Find split yields 2{,}793 train / 900 val / 900 test videos
+    (150 Real + 750 Fake across DF, F2F, FSh, FSw, NT; 14{,}400 test frames).
+  \item \textbf{Celeb-DF v2}~\cite{li2020celebdf}:
+    Evaluated zero-shot on the Kaggle pre-extracted face-crop Test partition
+    (\texttt{pranabr0y/celebdf-v2image-dataset}), comprising \best{1{,}000 balanced
+    videos} (500 Real / 500 Fake) sampled uniformly at 16 frames/video.
+    \emph{Protocol note:} Because this partition uses pre-extracted crops from
+    the Kaggle Test directory rather than raw videos from the official 518-video
+    list, metrics are internally consistent across all our ablations but not
+    directly interchangeable with official raw-video leaderboard numbers.
+  \item \textbf{DFDC}~\cite{dolhansky2020dfdc}:
+    Evaluated zero-shot on \best{152 balanced videos} (76 Real / 76 Fake)
+    from the MTCNN-cropped DFDC train-sample collection
+    (\texttt{itamargr/dfdc-faces-of-the-train-sample}), uniformly sampled at
+    16 frames/video with zero test-time augmentation.
+\end{itemize}
+
+\subsection{Implementation Details \& Measured Complexity}
+All runs executed on Kaggle NVIDIA Tesla T4 GPUs (PyTorch \texttt{2.11.0+cu130},
+AMP \texttt{fp16}). Total Kaggle wall-clock time was 4.48~h (16{,}134~s) for
+all four v3 ablation models sequentially and 2.05~h (7{,}399~s) for both
+v3.1~DG fine-tune pipelines.
+Table~\ref{tab:params} summarizes exact parameter counts and measured compute
+from \texttt{torch.utils.flop\_counter.FlopCounterMode} at $224\times 224$.
+
+\begin{table}[t]
+  \centering
+  \caption{%
+    \textbf{Measured Model Parameters \& Compute Complexity ($224\times 224$).}
+    FLOPs/GMACs measured via PyTorch \texttt{FlopCounterMode}.
+  }
+  \label{tab:params}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.15}
+  \setlength{\tabcolsep}{3.5pt}
+  \begin{tabular}{lccc}
+    \toprule
+    \textbf{Model / Component} & \textbf{Params (M)} & \textbf{GFLOPs} & \textbf{GMACs} \\
+    \midrule
+    S1 Baseline (EffNet+ResNet, 7$\times$7)        & 31.71 &  9.35 &  4.68 \\
+    S2 +14$\times$14 FPN + SRM + FFT               & 37.02 & 14.44 &  7.22 \\
+    S3 Unified v3 (+Temporal Head, 1 frame)        & 37.64 & 14.44 &  7.22 \\
+    S4 / S4-DG ConvNeXt-Unified (1 frame)          & \best{59.15} & 22.79 & 11.40 \\
+    S4 / S4-DG ConvNeXt-Unified (8-frame clip)     & 59.15 & 182.36 & 91.18 \\
+    \midrule
+    \multicolumn{4}{l}{\textit{Exact Parameter Breakdown of ConvNeXt-Unified (59,150,666 params):}} \\
+    \quad ConvNeXt-Small Backbone                  & 49.45 (83.6\%) & \multicolumn{2}{c}{\multirow{7}{*}{\makecell{Temporal Head adds\\only 0.012 GFLOPs\\per 8-frame clip}}} \\
+    \quad ViT-4L + DWConv Locality + Proj          &  3.34 (5.7\%) & & \\
+    \quad 9-ch SRM Stream + 8-H CrossAttn + Aux    &  2.74 (4.6\%) & & \\
+    \quad 6-ch FFT Stream + 8-H CrossAttn + Aux    &  2.74 (4.6\%) & & \\
+    \quad Residual Temporal Consistency Head       &  0.62 (1.0\%) & & \\
+    \quad 14$\times$14 Two-Level FPN Neck          &  0.22 (0.4\%) & & \\
+    \quad Binary MLP Classifier                    &  0.03 (0.1\%) & & \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+% -----------------------------------------------------------------------
+\section{Experimental Results and Ablation Studies}
+\label{sec:results}
+
+\subsection{FF++ Step-by-Step Ablation Study}
+\label{ssec:ablation}
+
+Table~\ref{tab:ffpp_ablation} and Fig.~\ref{fig:ablation}(a) report complete
+frame-level (14{,}400 test frames) and video-level (900 held-out test videos)
+metrics across all six evaluated model configurations with zero actor leakage
+and zero missing entries.
+
+\begin{table*}[t]
+  \centering
+  \caption{%
+    \textbf{Complete FF++ Held-Out Test Ablation Study (900 Videos, 14{,}400 Frames, Zero Actor Leakage).}
+    All six configurations evaluated identically without test-time augmentation. Bold indicates best per column.
+  }
+  \label{tab:ffpp_ablation}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.20}
+  \setlength{\tabcolsep}{3.2pt}
+  \begin{tabular}{lccccccccccc}
+    \toprule
+    \multirow{2}{*}{\textbf{Stage / Model Configuration}} &
+    \multicolumn{4}{c}{\textbf{Frame-Level (14{,}400 Frames)}} &
+    \multicolumn{7}{c}{\textbf{Video-Level (900 Videos, 16-Frame Uniform Sampling)}} \\
+    \cmidrule(lr){2-5}\cmidrule(lr){6-12}
+    & \makecell{Acc\\\%} & \makecell{Bal.Acc\\\%} & \makecell{AUC\\\%} & \makecell{EER\\\%}
+    & \makecell{Acc\\\%} & \makecell{Bal.Acc\\\%} & \makecell{AUC\\\%}
+    & \makecell{Real\\Spec.\%} & \makecell{Fake\\Rec.\%} & \makecell{F1\\\%} & \makecell{EER\\\%} \\
+    \midrule
+    \stage{S1: Baseline (7$\times$7, EffNet-B0+ResNet-50)}
+      & 92.10 & 93.14 & 97.79 & 6.83
+      & 94.00 & 95.60 & 99.16 & \best{98.00} & 93.20 & 96.28 & 4.80 \\
+    \stage{S2: +14$\times$14 FPN + 9-ch SRM + 6-ch FFT}
+      & 92.24 & 92.54 & \best{97.83} & 7.49
+      & 94.78 & 95.80 & 99.06 & 97.33 & 94.27 & 96.78 & 4.80 \\
+    \stage{S3: +Residual Temporal Head (Unified v3)}
+      & 89.76 & 92.31 & 96.81 & 7.67
+      & 94.56 & 95.67 & 98.76 & 97.33 & 94.00 & 96.64 & 4.20 \\
+    \stage{S4: ConvNeXt-Unified v3 (Clean Peak)}
+      & \best{93.37} & \best{93.59} & 97.77 & \best{6.37}
+      & \best{96.33} & \best{96.73} & \best{99.18} & 97.33 & \best{96.13} & \best{97.76} & \best{3.80} \\
+    \midrule
+    \stage{S3-DG: Unified v3.1~DG (EffNet+ResNet)}
+      & 91.55 & 92.45 & 97.40 & 7.90
+      & 94.67 & 94.93 & 98.92 & 95.33 & 94.53 & 96.73 & 4.53 \\
+    \stage{S4-DG: ConvNeXt-Unified v3.1~DG (Final)}
+      & 92.84 & 93.17 & 97.66 & 6.83
+      & 95.44 & 96.47 & 98.72 & \best{98.00} & 94.93 & 97.20 & 4.07 \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_ffpp_ablations.png}
+  \caption{%
+    \textbf{FF++ Ablation Progression and Per-Method Breakdown.}
+    \emph{(a)} Video Accuracy, 1:1 Balanced Accuracy, and Video AUC-ROC across
+    all stages on the 900-video held-out FF++ test set.
+    \emph{(b)} Per-manipulation-method 1:1 balanced video accuracy comparing
+    Baseline ($7\times 7$), ConvNeXt v3 (clean peak), and ConvNeXt v3.1~DG
+    (final); NeuralTextures gains $+3.67$~pp from the high-resolution
+    ConvNeXt-FPN upgrade.
+  }
+  \label{fig:ablation}
+\end{figure*}
+
+Three clear conclusions emerge from Table~\ref{tab:ffpp_ablation}:
+\begin{enumerate}
+  \item \textbf{Spatial Resolution + Dual Forensics (S1 $\to$ S2):}
+    Upgrading to $14\times 14$ tokens with SRM and FFT streams lifts Video
+    Accuracy by $+0.78$~pp ($94.00\%\to 94.78\%$) and Fake Recall by
+    $+1.07$~pp ($93.20\%\to 94.27\%$).
+  \item \textbf{Temporal Consistency Error Reduction (S2 $\to$ S3):}
+    Adding the Residual Temporal Consistency Head cuts video EER from $4.80\%$
+    to $4.20\%$ ($-12.5\%$ relative error reduction) without requiring full
+    3D convolutions.
+  \item \textbf{ImageNet-22k ConvNeXt Upgrade (S3 $\to$ S4) \& DG Trade-off (S4-DG):}
+    Replacing the dual CNN backbone with ConvNeXt-Small achieves peak in-domain
+    performance (\best{96.33\%} Video Acc, \best{96.73\%} Bal.~Acc,
+    \best{99.18\%} AUC, \best{3.80\%} EER). Applying v3.1~DG fine-tuning
+    preserves \best{98.00\%} Real Specificity ($+0.67$~pp over S4) at a minor
+    $-0.46$~pp AUC cost ($98.72\%$) in exchange for dramatic cross-domain
+    robustness.
+\end{enumerate}
+
+\subsection{Per-Manipulation-Method Breakdown}
+\label{ssec:permethod}
+
+Table~\ref{tab:per_method_full} details $1{:}1$ balanced performance ($150$ Real
+vs.\ $150$ Fake) across all five FF++ manipulation methods and all six models,
+supplemented visually by Fig.~\ref{fig:ablation}(b) and the Fig.~\ref{fig:master_tbl}
+heatmap.
+
+\begin{table*}[t]
+  \centering
+  \caption{%
+    \textbf{Complete Per-Method Video-Level Results on FF++ Test Set (1:1 Balanced, 150 Real vs.\ 150 Fake per Method).}
+    All six model variants evaluated on every manipulation algorithm with zero missing values.
+  }
+  \label{tab:per_method_full}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.16}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{llccccccc}
+    \toprule
+    \textbf{Method} & \textbf{Model Variant} &
+    \makecell{Acc\\\%} & \makecell{Bal.Acc\\\%} &
+    \makecell{AUC\\\%} & \makecell{Real\\Spec.\%} &
+    \makecell{Fake\\Rec.\%} & \makecell{F1\\\%} & \makecell{EER\\\%} \\
+    \midrule
+    \multirow{6}{*}{\textbf{Deepfakes}}
+      & S1 Baseline     & 98.00 & 98.00 & 99.91 & \best{98.00} & 98.00 & 98.00 & 2.33 \\
+      & S2 +FPN+SRM+FFT & 97.33 & 97.33 & 99.68 & 97.33 & 97.33 & 97.33 & 2.67 \\
+      & S3 Unified v3   & 98.33 & 98.33 & \best{99.92} & 97.33 & \best{99.33} & 98.35 & \best{1.00} \\
+      & S4 ConvNeXt-v3  & 98.33 & 98.33 & 99.91 & 97.33 & \best{99.33} & 98.35 & 2.33 \\
+      & S3-DG v3.1~DG   & 97.33 & 97.33 & 99.85 & 95.33 & \best{99.33} & 97.39 & 1.67 \\
+      & S4-DG v3.1~DG   & \best{98.67} & \best{98.67} & 99.78 & \best{98.00} & \best{99.33} & \best{98.68} & 1.33 \\
+    \midrule
+    \multirow{6}{*}{\textbf{Face2Face}}
+      & S1 Baseline     & 95.67 & 95.67 & 99.42 & \best{98.00} & 93.33 & 95.56 & 5.33 \\
+      & S2 +FPN+SRM+FFT & 97.67 & 97.67 & 99.46 & 97.33 & 98.00 & 97.67 & 2.33 \\
+      & S3 Unified v3   & 95.00 & 95.00 & 98.44 & 97.33 & 92.67 & 94.88 & 6.33 \\
+      & S4 ConvNeXt-v3  & 96.33 & 96.33 & 98.97 & 97.33 & 95.33 & 96.30 & 4.67 \\
+      & S3-DG v3.1~DG   & 96.33 & 96.33 & \best{99.59} & 95.33 & 97.33 & 96.37 & 3.67 \\
+      & S4-DG v3.1~DG   & \best{98.33} & \best{98.33} & 99.22 & \best{98.00} & \best{98.67} & \best{98.34} & \best{1.33} \\
+    \midrule
+    \multirow{6}{*}{\textbf{FaceShifter}}
+      & S1 Baseline     & 97.33 & 97.33 & 99.56 & \best{98.00} & 96.67 & 97.32 & 2.67 \\
+      & S2 +FPN+SRM+FFT & 96.67 & 96.67 & 99.47 & 97.33 & 96.00 & 96.64 & 4.00 \\
+      & S3 Unified v3   & 97.33 & 97.33 & 99.34 & 97.33 & 97.33 & 97.33 & 2.33 \\
+      & S4 ConvNeXt-v3  & \best{98.00} & \best{98.00} & \best{99.88} & 97.33 & \best{98.67} & \best{98.01} & 2.00 \\
+      & S3-DG v3.1~DG   & 96.00 & 96.00 & 99.38 & 95.33 & 96.67 & 96.03 & 3.00 \\
+      & S4-DG v3.1~DG   & \best{98.00} & \best{98.00} & 99.56 & \best{98.00} & 98.00 & 98.00 & \best{1.67} \\
+    \midrule
+    \multirow{6}{*}{\textbf{FaceSwap}}
+      & S1 Baseline     & 97.00 & 97.00 & 99.81 & \best{98.00} & 96.00 & 96.97 & 2.67 \\
+      & S2 +FPN+SRM+FFT & 98.33 & 98.33 & \best{99.92} & 97.33 & 99.33 & 98.35 & \best{1.33} \\
+      & S3 Unified v3   & 97.67 & 97.67 & 99.63 & 97.33 & 98.00 & 97.67 & 2.33 \\
+      & S4 ConvNeXt-v3  & 97.33 & 97.33 & 99.69 & 97.33 & 97.33 & 97.33 & 2.67 \\
+      & S3-DG v3.1~DG   & 97.33 & 97.33 & 99.90 & 95.33 & 99.33 & 97.39 & \best{1.33} \\
+      & S4-DG v3.1~DG   & \best{99.00} & \best{99.00} & 99.88 & \best{98.00} & \best{100.00} & \best{99.01} & \best{1.33} \\
+    \midrule
+    \multirow{6}{*}{\textbf{NeuralTextures}}
+      & S1 Baseline     & 90.00 & 90.00 & 97.12 & \best{98.00} & 82.00 & 89.13 & 8.00 \\
+      & S2 +FPN+SRM+FFT & 89.00 & 89.00 & 96.76 & 97.33 & 80.67 & 88.00 & 7.67 \\
+      & S3 Unified v3   & 90.00 & 90.00 & 96.48 & 97.33 & 82.67 & 89.21 & 7.67 \\
+      & S4 ConvNeXt-v3  & \best{93.67} & \best{93.67} & \best{97.43} & 97.33 & \best{90.00} & \best{93.43} & \best{6.00} \\
+      & S3-DG v3.1~DG   & 87.67 & 87.67 & 95.91 & 95.33 & 80.00 & 86.64 & 11.67 \\
+      & S4-DG v3.1~DG   & 88.33 & 88.33 & 95.16 & \best{98.00} & 78.67 & 87.08 & 12.00 \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+ConvNeXt-v3.1~DG achieves \best{98.67\%} on Deepfakes, \best{98.33\%} on
+Face2Face ($+2.00$~pp over S4, EER cut from $4.67\%\to 1.33\%$), \best{98.00\%}
+on FaceShifter, and \best{99.00\%} on FaceSwap with \best{100.00\%} Fake
+Recall ($150/150$). NeuralTextures remains the hardest manipulation overall:
+ConvNeXt-v3 peaks at \best{93.67\%} ($+3.67$~pp over S1/S3), whereas v3.1~DG
+trades NT fake recall ($90.00\% \to 78.67\%$) for cross-codec invariance.
+
+\subsection{Zero-Shot Cross-Dataset Generalization}
+\label{ssec:crossdataset}
+
+Table~\ref{tab:cross} presents zero-shot cross-dataset evaluation on
+Celeb-DF v2 (1{,}000 balanced videos) and DFDC (152 balanced videos) with
+zero missing fields, visualized in Figs.~\ref{fig:cross}, \ref{fig:cm},
+and~\ref{fig:master_tbl}.
+
+\begin{table*}[t]
+  \centering
+  \caption{%
+    \textbf{Zero-Shot Cross-Dataset Generalization on Celeb-DF v2 and DFDC (Zero Target Exposure).}
+    All six models trained exclusively on FF++. Bold marks best per column.
+  }
+  \label{tab:cross}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.20}
+  \setlength{\tabcolsep}{2.8pt}
+  \begin{tabular}{lcccccccccccc}
+    \toprule
+    \multirow{2}{*}{\textbf{Model Variant}} &
+    \multicolumn{6}{c}{\textbf{Celeb-DF v2 (500 Real + 500 Fake)}} &
+    \multicolumn{6}{c}{\textbf{DFDC (76 Real + 76 Fake)}} \\
+    \cmidrule(lr){2-7}\cmidrule(lr){8-13}
+    & \makecell{Acc\\\%} & \makecell{AUC\\\%} & \makecell{Real\\Spec.\%}
+    & \makecell{Fake\\Rec.\%} & \makecell{F1\\\%} & \makecell{EER\\\%}
+    & \makecell{Acc\\\%} & \makecell{AUC\\\%} & \makecell{Real\\Spec.\%}
+    & \makecell{Fake\\Rec.\%} & \makecell{F1\\\%} & \makecell{EER\\\%} \\
+    \midrule
+    S1 Baseline (7$\times$7)
+      & 68.10 & 71.73 & \best{85.80} & 50.40 & 61.24 & 38.30
+      & 61.18 & 64.98 & 67.11 & 55.26 & 58.74 & 39.47 \\
+    S2 +14$\times$14 FPN + SRM + FFT
+      & 70.50 & \best{78.93} & 63.20 & 77.80 & \best{72.51} & \best{27.80}
+      & 51.97 & 60.73 & 19.74 & 84.21 & 63.68 & 42.76 \\
+    S3 Unified v3 (+Temporal, EffNet)
+      & 67.30 & 75.43 & 75.20 & 59.40 & 64.50 & 34.50
+      & 50.00 & 66.18 & 15.79 & 84.21 & 62.75 & 36.84 \\
+    S4 ConvNeXt-Unified v3 (Clean Peak)
+      & \best{71.50} & 78.91 & 76.60 & 66.40 & 69.97 & 29.70
+      & 49.34 & 71.59 &  2.63 & \best{96.05} & 65.47 & 31.58 \\
+    \midrule
+    S3-DG Unified v3.1~DG (EffNet)
+      & 63.40 & 72.43 & 44.20 & 82.60 & 69.30 & 34.80
+      & 68.42 & 72.22 & 67.11 & 69.74 & 68.83 & 30.92 \\
+    S4-DG ConvNeXt-Unified v3.1~DG (Final)
+      & 66.30 & 78.70 & 48.20 & \best{84.40} & 71.46 & 31.20
+      & \best{76.97} & \best{84.07} & \best{86.84} & 67.11 & \best{74.45} & \best{22.37} \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig3_cross_dataset_dg.png}
+  \caption{%
+    \textbf{Cross-Dataset AUC Progression and DFDC Domain-Shift Recovery.}
+    \emph{(a)} Zero-shot Celeb-DF v2 and DFDC AUC across all six variants.
+    \emph{(b)} Wild-codec recovery on DFDC: ConvNeXt v3 suffers severe
+    RealSpec collapse ($2.63\%$), which ConvNeXt v3.1~DG restores to
+    $86.84\%$ ($+84.21$~pp) alongside $+12.48$~pp AUC ($71.59\%\to 84.07\%$).
+  }
+  \label{fig:cross}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig4_confusion_matrices.png}
+  \caption{%
+    \textbf{Video-Level Confusion Matrices.}
+    \emph{(a)} FF++ Held-Out Test---ConvNeXt v3 (TN=146, FP=4, FN=29, TP=721; Acc=96.33\%).
+    \emph{(b)} FF++ Held-Out Test---ConvNeXt v3.1~DG (TN=147, FP=3, FN=38, TP=712; RealSpec=98.00\%).
+    \emph{(c)} Zero-Shot Celeb-DF v2---ConvNeXt v3 (TN=383, FP=117, FN=168, TP=332; AUC=78.91\%).
+    \emph{(d)} Zero-Shot DFDC---ConvNeXt v3.1~DG (TN=66, FP=10, FN=25, TP=51; Acc=76.97\%, AUC=84.07\%).
+  }
+  \label{fig:cm}
+\end{figure}
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig6_summary_tables.png}
+  \caption{%
+    \textbf{Visual Master Benchmark Summary and Per-Method Heatmap.}
+    Consolidated overview of all six stages across FF++ (900 test videos),
+    Celeb-DF v2 (1{,}000 videos), and DFDC (152 videos), paired with the
+    five-method FF++ accuracy heatmap.
+  }
+  \label{fig:master_tbl}
+\end{figure*}
+
+Two insights stand out from Table~\ref{tab:cross}:
+\begin{enumerate}
+  \item \textbf{Multi-Scale Forensics Drive Celeb-DF Generalization:}
+    Introducing $14\times 14$ FPN + SRM + FFT (S1 $\to$ S2) yields an immediate
+    $+7.20$~pp jump in Celeb-DF v2 AUC ($71.73\% \to 78.93\%$) and slashes EER
+    from $38.30\%$ to $27.80\%$. ConvNeXt v3 maintains $78.91\%$ AUC and
+    reaches peak Celeb-DF accuracy (\best{71.50\%}).
+  \item \textbf{Diagnosis \& Cure of DFDC Specificity Collapse:}
+    Without DG fine-tuning, upgrading model capacity from S1 to S4 pushes
+    DFDC AUC upward ($64.98\% \to 71.59\%$) while collapsing DFDC RealSpec
+    ($67.11\% \to 2.63\%$, $74/76$ real videos misclassified as fake).
+    Applying symmetric wild-codec degradations plus 14\% clean SBI in v3.1~DG
+    raises DFDC RealSpec by \best{+84.21~pp} ($2.63\% \to 86.84\%$), improves
+    DFDC Balanced Accuracy by \best{+27.63~pp} ($49.34\% \to 76.97\%$), boosts
+    DFDC AUC to \best{84.07\%}, cuts DFDC EER to \best{22.37\%}, and preserves
+    Celeb-DF v2 AUC at $78.70\%$.
+\end{enumerate}
+
+\subsection{DG Training Dynamics \& Forensic Gate Ablation}
+\label{ssec:gateablation}
+
+Figure~\ref{fig:dg}(a) traces the 6-epoch ConvNeXt v3.1~DG validation
+trajectory purely on FF++ clean and wild-degraded validation clips.
+Wild-degraded validation RealSpec climbs from $73.33\%$ at epoch~\texttt{F1}
+to $90.67\%$ at epoch~\texttt{F4} (peak $S_{\text{DG}} = 93.28$),
+explaining the downstream $+84.21$~pp RealSpec recovery on unseen DFDC without
+ever observing DFDC during training.
+
+Table~\ref{tab:gate_per_stage} and Fig.~\ref{fig:dg}(b) evaluate causal
+necessity of the SRM and FFT cross-attention gates at inference time by
+forcing $\alpha_{\text{freq}}=0$, $\alpha_{\text{srm}}=0$, or both to zero
+without retraining.
+
+\begin{table*}[t]
+  \centering
+  \caption{%
+    \textbf{Complete Forensic Stream Gate Ablation Across All Gated Variants and Benchmarks (Video AUC-ROC \%).}
+    $\Delta = \mathrm{AUC}_{\text{ablated}} - \mathrm{AUC}_{\text{full}}$; negative $\Delta$ ($\uparrow$) means
+    the active gate helps performance, while positive $\Delta$ ($\downarrow$) means residual domain shift causes
+    the stream to slightly over-fire.
+  }
+  \label{tab:gate_per_stage}
+  \footnotesize
+  \renewcommand{\arraystretch}{1.16}
+  \setlength{\tabcolsep}{4pt}
+  \begin{tabular}{llccccccccc}
+    \toprule
+    \textbf{Model} & \textbf{Gate Config} &
+    \multicolumn{3}{c}{\textbf{FF++ AUC (\%)}} &
+    \multicolumn{3}{c}{\textbf{Celeb-DF v2 AUC (\%)}} &
+    \multicolumn{3}{c}{\textbf{DFDC AUC (\%)}} \\
+    \cmidrule(lr){3-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}
+    & & AUC & $\Delta$ & Eff. & AUC & $\Delta$ & Eff. & AUC & $\Delta$ & Eff. \\
+    \midrule
+    \multirow{4}{*}{S2 (+FPN+SRM+FFT)}
+      & Full (Active Gates) & \best{99.06} & --      & -- & \best{78.93} & --      & -- & 60.73 & --     & -- \\
+      & No-FFT              & \best{99.06} &  0.00   & $\leftrightarrow$ & 78.77 & $-$0.16 & $\uparrow$ & 61.37 & +0.64  & $\downarrow$ \\
+      & No-SRM              & 99.03 & $-$0.03 & $\uparrow$ & \best{79.40} & +0.47  & $\downarrow$ & 61.18 & +0.45  & $\downarrow$ \\
+      & No-Both             & 99.03 & $-$0.03 & $\uparrow$ & 79.26 & +0.33  & $\downarrow$ & \best{61.89} & +1.16  & $\downarrow$ \\
+    \midrule
+    \multirow{4}{*}{S3 (Unified v3)}
+      & Full (Active Gates) & 98.76 & --      & -- & \best{75.43} & --      & -- & 66.18 & --     & -- \\
+      & No-FFT              & 98.73 & $-$0.03 & $\uparrow$ & 75.39 & $-$0.04 & $\uparrow$ & 66.28 & +0.10  & $\downarrow$ \\
+      & No-SRM              & \best{99.05} & +0.29   & $\downarrow$ & 75.08 & $-$0.35 & $\uparrow$ & 66.62 & +0.44  & $\downarrow$ \\
+      & No-Both             & 99.04 & +0.28   & $\downarrow$ & 74.98 & $-$0.45 & $\uparrow$ & \best{66.85} & +0.67  & $\downarrow$ \\
+    \midrule
+    \multirow{4}{*}{S4 (ConvNeXt-v3)}
+      & Full (Active Gates) & 99.18 & --      & -- & 78.91 & --      & -- & 71.59 & --     & -- \\
+      & No-FFT              & 99.20 & +0.02   & $\downarrow$ & 78.95 & +0.04  & $\downarrow$ & 71.25 & $-$0.34 & $\uparrow$ \\
+      & No-SRM              & 99.28 & +0.10   & $\downarrow$ & 80.01 & +1.10  & $\downarrow$ & 72.65 & +1.06  & $\downarrow$ \\
+      & No-Both             & \best{99.29} & +0.11   & $\downarrow$ & \best{80.10} & +1.19  & $\downarrow$ & \best{72.99} & +1.40  & $\downarrow$ \\
+    \midrule
+    \multirow{4}{*}{S3-DG (Unified v3.1)}
+      & Full (Active Gates) & 98.92 & --      & -- & \best{72.43} & --      & -- & 72.22 & --     & -- \\
+      & No-FFT              & \best{98.96} & +0.04   & $\downarrow$ & 72.20 & $-$0.23 & $\uparrow$ & 71.99 & $-$0.23 & $\uparrow$ \\
+      & No-SRM              & 98.89 & $-$0.03 & $\uparrow$ & 72.31 & $-$0.12 & $\uparrow$ & \best{72.56} & +0.34  & $\downarrow$ \\
+      & No-Both             & 98.93 & +0.01   & $\downarrow$ & 72.04 & $-$0.39 & $\uparrow$ & 72.35 & +0.13  & $\downarrow$ \\
+    \midrule
+    \multirow{4}{*}{S4-DG (ConvNeXt-v3.1)}
+      & Full (Active Gates) & \best{98.72} & --      & -- & 78.70 & --      & -- & 84.07 & --     & -- \\
+      & No-FFT              & 98.71 & $-$0.01 & $\uparrow$ & 78.62 & $-$0.08 & $\uparrow$ & 84.23 & +0.16  & $\downarrow$ \\
+      & No-SRM              & 98.70 & $-$0.02 & $\uparrow$ & \best{78.75} & +0.05  & $\downarrow$ & 84.28 & +0.21  & $\downarrow$ \\
+      & No-Both             & 98.70 & $-$0.02 & $\uparrow$ & 78.62 & $-$0.08 & $\uparrow$ & \best{84.49} & +0.42  & $\downarrow$ \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{figures/fig5_training_and_gate_analysis.png}
+  \caption{%
+    \textbf{DG Trajectory \& Gate Ablation Analysis.}
+    \emph{(a)} ConvNeXt v3.1~DG validation curves across Frame DG (\texttt{F1--F4})
+    and Temporal DG (\texttt{T1--T2}), showing wild-degraded RealSpec rising
+    from $73.33\%$ to $90.67\%$.
+    \emph{(b)} Inference-time gate ablation ($\mathrm{AUC}_{\text{full}} - \mathrm{AUC}_{\text{ablated}}$);
+    DG fine-tuning shifts ConvNeXt gates from negative ($\approx -1.4\%$ on DFDC)
+    toward neutral/positive on FF++ and Celeb-DF v2.
+  }
+  \label{fig:dg}
+\end{figure}
+
+Table~\ref{tab:gate_per_stage} provides candid insight into the internal
+mechanics of dual-stream fusion:
+\begin{itemize}
+  \item Before DG fine-tuning, ConvNeXt-v3 (\texttt{S4}) gates behave negatively on
+    unseen domains (disabling both improves DFDC AUC by $+1.40$~pp and Celeb-DF
+    by $+1.19$~pp), confirming that high-pass SRM and FFT streams without
+    compression augmentation lock onto FF++ $c_{23}$ codec noise.
+  \item Furthermore, in Unified v3 (\texttt{S3}) and Unified v3.1~DG (\texttt{S3-DG}),
+    active SRM+FFT gates actively boost Celeb-DF v2 AUC ($+0.45$~pp and $+0.39$~pp
+    respectively over \texttt{No-Both}), proving the streams provide complementary
+    evidence alongside the weaker EfficientNet+ResNet spatial backbone.
+  \item After v3.1~DG fine-tuning on ConvNeXt (\texttt{S4-DG}), the gates flip to
+    \emph{positive} on both FF++ ($98.72\%$ vs.\ $98.70\%$) and Celeb-DF v2
+    ($78.70\%$ vs.\ $78.62\%$), and shrink the DFDC penalty threefold from
+    $+1.40$~pp to $+0.42$~pp, demonstrating that symmetric codec training
+    successfully realigns high-frequency features while leaving a small
+    residual domain gap.
+\end{itemize}
+
+% -----------------------------------------------------------------------
+\section{Discussion, Limitations, and Future Work}
+\label{sec:discussion}
+
+To uphold transparent scientific reporting, we explicitly document five
+empirical limitations observed across our experiments:
+
+\subsection{NeuralTextures Trade-off Under Codec Augmentation}
+Under v3.1~DG, NeuralTextures video accuracy drops from $93.67\%$ (\texttt{S4}) to
+$88.33\%$ (\texttt{S4-DG}, $-5.34$~pp) while Face2Face and FaceSwap improve. Because
+NT relies on subtle high-frequency neural rendering artefacts in the lip
+region, aggressive JPEG recompression ($Q$ down to $28$, $p=0.60$) blurs out
+genuine NT traces. Compression-curriculum scheduling (e.g., reserving heavy
+JPEG for half the batch) could recover NT recall without losing DFDC
+specificity.
+
+\subsection{Celeb-DF Operating-Point Threshold Shift}
+While ConvNeXt-v3.1~DG maintains Celeb-DF v2 AUC ($78.70\%$ vs.\ $78.91\%$),
+fixed-threshold ($0.50$) accuracy shifts from $71.50\%$ to $66.30\%$
+(RealSpec $48.20\%$, FakeRec $84.40\%$) as DG recalibrates decision logits
+across JPEG/downscale domains. Unsupervised test-time threshold calibration
+(e.g., quantile matching) would restore thresholded accuracy without changing
+model weights.
+
+\subsection{Cross-Dataset Sample Scope \& Pre-Extracted Crops}
+Both cross-dataset evaluations use pre-extracted face-crop benchmarks rather
+than raw \texttt{.mp4} inference pipelines: Celeb-DF v2 is evaluated on
+1{,}000 balanced videos from the Kaggle Test folder rather than the official
+518-video list, and DFDC covers 152 balanced videos ($76$R/$76$F) from the
+MTCNN-cropped train sample. At $N=152$, confidence bounds remain wider than
+full 5{,}000-video test-set evaluations.
+
+\subsection{Small Empirical Margin of Gate Contribution in ConvNeXt}
+Once paired with an ImageNet-22k ConvNeXt-Small backbone ($49.45$M params),
+the additive AUC margins attributable directly to the SRM and FFT gates at
+inference are modest ($\le 0.08$~pp positive on FF++/Celeb-DF in \texttt{S4-DG},
+and $-0.42$~pp on DFDC), indicating that large modern depthwise ConvNeXt
+kernels already internalize much of the local spectral cue. Adversarially
+domain-invariant gating or input-adaptive conditional gates remain promising
+improvements.
+
+\subsection{Future Directions}
+We plan to extend this benchmark to: (i)~full-scale DFDC test-set evaluation
+with integrated RetinaFace detection, (ii)~compression-conditioned dynamic
+gate weighting $\alpha(\hat{Q})$, (iii)~extension to diffusion-generated video
+forgeries, and (iv)~knowledge distillation from ConvNeXt-Unified v3.1~DG
+into mobile detectors under 10M parameters.
+
+% -----------------------------------------------------------------------
+\section{Conclusion}
+\label{sec:conclusion}
+
+We introduced \textbf{EFFResNetUnifiedV3} and its domain-generalization
+protocol \textbf{v3.1~DG}, advancing the EFFResNet-ViT paradigm~\cite{sharma2025deepfake}
+across data hygiene, spatial granularity, forensic diversity, temporal
+integration, and wild-codec generalization.
+Under a strict Union-Find zero-actor-leakage FF++ split (2{,}793 train /
+900 val / 900 test videos), \textbf{ConvNeXt-Unified v3} achieves
+\best{96.33\%} video accuracy, \best{96.73\%} balanced accuracy,
+\best{99.18\%} AUC-ROC, and \best{3.80\%} EER.
+Through four epochs of pure-FF++ symmetric codec and clean-SBI adaptation,
+\textbf{ConvNeXt-Unified v3.1~DG} resolves zero-shot DFDC specificity
+collapse from $2.63\%$ to \best{86.84\%}, lifting zero-shot DFDC AUC to
+\best{84.07\%} ($76.97\%$ accuracy) while maintaining \best{78.70\%} AUC on
+Celeb-DF v2 and \best{98.72\%} AUC on FF++.
+All source code, training notebooks, verified result JSONs, and figures are
+reproducibly archived.
+
+% -----------------------------------------------------------------------
+\section*{Acknowledgment}
+The author thanks the Department of Computer Science and Engineering at
+SRM University-AP for research mentorship through the UROP program, Kaggle
+for Tesla T4 GPU compute resources, and the creators of FaceForensics++,
+Celeb-DF v2, and DFDC for publicly releasing their datasets.
+
+% -----------------------------------------------------------------------
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}
